@@ -6,7 +6,7 @@
 [![uni-app x](https://img.shields.io/badge/uni--app%20x-Vapor%20Mode-42b883.svg)](https://doc.dcloud.net.cn/uni-app-x/)
 [![Components](https://img.shields.io/badge/Components-81%20categories%20%2F%20101%20uvue-1989fa.svg)](#组件清单)
 
-📖 **在线文档仓库**：[`nova-fe/nova-ui-docs`](https://github.com/nova-fe/nova-ui-docs)
+📖 **在线文档**：[https://nova-fe.github.io/nova-ui-docs/](https://nova-fe.github.io/nova-ui-docs/) ｜ **文档仓库**：[`nova-fe/nova-ui-docs`](https://github.com/nova-fe/nova-ui-docs)
 
 ---
 
