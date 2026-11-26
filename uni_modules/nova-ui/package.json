@@ -1,15 +1,73 @@
 {
+  "name": "nova-ui-x",
   "id": "nova-ui",
   "displayName": "Nova UI",
   "version": "0.1.0",
   "description": "参考 Vant 4 设计的 uni-app x 蒸汽模式全端 UI 组件库（Android / iOS / Web / 微信小程序 / 支付宝小程序）",
+  "author": "nova-fe",
+  "license": "MIT",
+  "homepage": "https://nova-fe.github.io/nova-ui-docs/",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/nova-fe/nova-ui.git",
+    "directory": "uni_modules/nova-ui"
+  },
+  "bugs": {
+    "url": "https://github.com/nova-fe/nova-ui/issues"
+  },
+  "main": "./index.ts",
+  "module": "./index.ts",
+  "types": "./index.ts",
+  "sideEffects": [
+    "*.scss",
+    "*.css"
+  ],
+  "exports": {
+    ".": {
+      "types": "./index.ts",
+      "import": "./index.ts",
+      "default": "./index.ts"
+    },
+    "./index": {
+      "types": "./index.ts",
+      "import": "./index.ts",
+      "default": "./index.ts"
+    },
+    "./theme.scss": "./theme.scss",
+    "./components/*": "./components/*",
+    "./common/*": "./common/*",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "components",
+    "common",
+    "index.ts",
+    "theme.scss",
+    "README.md",
+    "LICENSE"
+  ],
+  "peerDependencies": {
+    "vue": ">=3.3.0"
+  },
+  "peerDependenciesMeta": {
+    "vue": {
+      "optional": true
+    }
+  },
+  "publishConfig": {
+    "access": "public",
+    "registry": "https://registry.npmjs.org/"
+  },
   "keywords": [
     "uni-app-x",
+    "uniappx",
     "vapor",
     "ui",
     "vant",
     "nova-ui",
-    "easycom"
+    "nova-ui-x",
+    "easycom",
+    "uvue"
   ],
   "dcloudext": {
     "category": [

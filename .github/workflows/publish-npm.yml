@@ -1,0 +1,58 @@
+name: Publish nova-ui-x to npm
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Dry run only (npm pack --dry-run without publishing)'
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          registry-url: 'https://registry.npmjs.org'
+
+      - name: Prepare npm package files
+        run: npm run prepare:npm
+
+      - name: Verify tag matches package version
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          TAG_VERSION="${GITHUB_REF_NAME#v}"
+          PKG_VERSION="$(node -p "require('./uni_modules/nova-ui/package.json').version")"
+          echo "Tag version: $TAG_VERSION, Package version: $PKG_VERSION"
+          if [ "$TAG_VERSION" != "$PKG_VERSION" ]; then
+            echo "::error::Tag version ($TAG_VERSION) does not match uni_modules/nova-ui/package.json ($PKG_VERSION)"
+            exit 1
+          fi
+
+      - name: Verify tarball contents
+        run: npm pack ./uni_modules/nova-ui --dry-run
+
+      - name: Publish to npmjs
+        if: ${{ !inputs.dry_run }}
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          if [ -z "$NODE_AUTH_TOKEN" ]; then
+            echo "::error::Missing NPM_TOKEN secret. Add an npm Automation token in Settings -> Secrets and variables -> Actions."
+            exit 1
+          fi
+          npm publish ./uni_modules/nova-ui --access public --provenance

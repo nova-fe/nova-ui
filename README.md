@@ -2,11 +2,12 @@
 
 > 轻量、可定制、面向 **uni-app x 蒸汽模式（Vapor Mode）** 原生构建的跨 6 端移动端组件库（参考 Vant 4 设计规范，全量覆盖 **81 大类 / 101 个组件**）
 
+[![npm](https://img.shields.io/npm/v/nova-ui-x.svg?color=1989fa)](https://www.npmjs.com/package/nova-ui-x)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](./LICENSE)
 [![uni-app x](https://img.shields.io/badge/uni--app%20x-Vapor%20Mode-42b883.svg)](https://doc.dcloud.net.cn/uni-app-x/)
 [![Components](https://img.shields.io/badge/Components-81%20categories%20%2F%20101%20uvue-1989fa.svg)](#组件清单)
 
-📖 **在线文档**：[https://nova-fe.github.io/nova-ui-docs/](https://nova-fe.github.io/nova-ui-docs/) ｜ **文档仓库**：[`nova-fe/nova-ui-docs`](https://github.com/nova-fe/nova-ui-docs)
+📖 **在线文档**：[https://nova-fe.github.io/nova-ui-docs/](https://nova-fe.github.io/nova-ui-docs/) ｜ **文档仓库**：[`nova-fe/nova-ui-docs`](https://github.com/nova-fe/nova-ui-docs) ｜ **npm 包**：[`nova-ui-x`](https://www.npmjs.com/package/nova-ui-x)
 
 ---
 
@@ -25,7 +26,29 @@
 
 ### 1. 安装 / 引入
 
-将本仓库中的 `uni_modules/nova-ui` 目录复制到你的 **uni-app x（蒸汽模式）** 工程根目录的 `uni_modules/` 下：
+#### 方式一：通过 npm 安装（推荐）
+
+```bash
+npm install nova-ui-x
+# 或 pnpm add nova-ui-x
+```
+
+在项目根目录 `pages.json` 中配置 `easycom` 映射规则，即可自动按需编译全部 `<nv-*>` 组件：
+
+```json
+{
+  "easycom": {
+    "autoscan": true,
+    "custom": {
+      "^nv-(.*)": "nova-ui-x/components/nv-$1/nv-$1.uvue"
+    }
+  }
+}
+```
+
+#### 方式二：通过 `uni_modules` 目录引入（HBuilderX 零配置）
+
+将本仓库中的 `uni_modules/nova-ui` 目录复制到你的 **uni-app x（蒸汽模式）** 工程根目录的 `uni_modules/` 下（无需配置 `pages.json`）：
 
 ```text
 your-uniappx-project/
@@ -57,7 +80,11 @@ your-uniappx-project/
 在 `App.uvue` 或全局样式文件中引入主题变量与内置工具类（如 `nv-ellipsis`、`nv-hairline--surround`）：
 
 ```scss
-@import '@/uni_modules/nova-ui/theme.scss';
+// npm 安装方式
+@import 'nova-ui-x/theme.scss';
+
+// 或 uni_modules 引入方式
+// @import '@/uni_modules/nova-ui/theme.scss';
 ```
 
 ### 3. 直接在页面中使用组件（Easycom 自动按需引入）
@@ -89,7 +116,9 @@ your-uniappx-project/
 
 <script setup lang="ts">
 import { ref } from 'vue'
-import { showToast, showDialog, type NvThemeMode } from '@/uni_modules/nova-ui/index'
+import { showToast, showDialog, type NvThemeMode } from 'nova-ui-x'
+// 如使用 uni_modules 方式引入：
+// import { showToast, showDialog, type NvThemeMode } from '@/uni_modules/nova-ui/index'
 
 const theme = ref<NvThemeMode>('light')
 const password = ref('')
@@ -181,6 +210,36 @@ npm run new -- my-widget
 ```
 
 > 可通过环境变量 `NOVA_TEMPLATE_DIR=/path/to/your/uniappx-project npm run sync` 指定目标 HBuilderX 工程目录。
+
+---
+
+## 发布到 npm（`nova-ui-x`）
+
+本仓库支持 **本地命令发布** 与 **GitHub Actions Tag 自动发布** 两种方式：
+
+### 方式一：本地发布
+
+```bash
+# 1. 登录 npm 官方源（首次发布执行一次即可）
+npm login --registry=https://registry.npmjs.org
+
+# 2. 预演打包内容（不实际发布）
+npm run pack:npm
+
+# 3. 正式发布到 npmjs.org
+npm run publish:npm
+```
+
+### 方式二：GitHub Actions 自动发布（推荐）
+
+1. 在 [npmjs.com](https://www.npmjs.com/) 生成一个 **Granular Access Token**（具备 `nova-ui-x` 的 Read and write 权限，勾选 Bypass 2FA for automation）。
+2. 在 GitHub 仓库 `Settings -> Secrets and variables -> Actions` 新增 Secret：`NPM_TOKEN`。
+3. 更新 `uni_modules/nova-ui/package.json` 版本号并推送对应的 Tag，即可自动校验打包并附带 `--provenance` 发布：
+
+```bash
+git tag v0.1.0
+git push origin v0.1.0
+```
 
 ---
 

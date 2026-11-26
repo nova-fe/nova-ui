@@ -6,6 +6,9 @@
   "scripts": {
     "sync": "node scripts/sync-template.mjs",
     "watch": "node scripts/sync-template.mjs --watch",
-    "new": "node scripts/new-component.mjs"
+    "new": "node scripts/new-component.mjs",
+    "prepare:npm": "node scripts/prepare-npm.mjs",
+    "pack:npm": "node scripts/prepare-npm.mjs && npm pack ./uni_modules/nova-ui --dry-run",
+    "publish:npm": "node scripts/prepare-npm.mjs && npm publish ./uni_modules/nova-ui --registry=https://registry.npmjs.org --access public"
   }
 }
