@@ -1,0 +1,132 @@
+<template>
+  <view class="nv-row" :class="rootClasses" :style="rootStyle" @click="onClick">
+    <slot />
+  </view>
+</template>
+
+<script setup lang="ts">
+import { computed } from 'vue'
+import { useChildren } from '../../common/composables/useRelation'
+import { mergeStyle, type Numeric, type StyleInput } from '../../common/utils/style'
+import { parseGutterValue, ROW_KEY } from './context'
+
+export type NvRowJustify = 'start' | 'end' | 'center' | 'space-around' | 'space-between'
+export type NvRowAlign = 'top' | 'center' | 'bottom'
+
+defineOptions({
+  name: 'NvRow',
+  externalClasses: ['custom-class']
+})
+
+const props = withDefaults(
+  defineProps<{
+    gutter?: Numeric | [Numeric, Numeric]
+    justify?: NvRowJustify
+    align?: NvRowAlign
+    wrap?: boolean
+    customClass?: string
+    customStyle?: StyleInput
+  }>(),
+  {
+    gutter: 0,
+    justify: 'start',
+    align: 'top',
+    wrap: true,
+    customClass: '',
+    customStyle: ''
+  }
+)
+
+const emit = defineEmits<{
+  (e: 'click', event: unknown): void
+}>()
+
+const horizontalGutter = computed(() => {
+  if (Array.isArray(props.gutter)) {
+    return parseGutterValue(props.gutter[0] ?? 0)
+  }
+  return parseGutterValue(props.gutter)
+})
+
+const verticalGutter = computed(() => {
+  if (Array.isArray(props.gutter)) {
+    return parseGutterValue(props.gutter[1] ?? 0)
+  }
+  return 0
+})
+
+useChildren(ROW_KEY, {
+  getHorizontalGutter: () => horizontalGutter.value,
+  getVerticalGutter: () => verticalGutter.value
+})
+
+const rootClasses = computed(() => {
+  const list: string[] = [
+    `nv-row--justify-${props.justify}`,
+    `nv-row--align-${props.align}`
+  ]
+  if (!props.wrap) list.push('nv-row--nowrap')
+  if (props.customClass) list.push(props.customClass)
+  return list
+})
+
+const rootStyle = computed(() => {
+  const hHalf = horizontalGutter.value / 2
+  return mergeStyle(
+    {
+      marginLeft: hHalf > 0 ? `-${hHalf}px` : undefined,
+      marginRight: hHalf > 0 ? `-${hHalf}px` : undefined
+    },
+    props.customStyle
+  )
+})
+
+const onClick = (event: unknown) => {
+  emit('click', event)
+}
+</script>
+
+<style lang="scss">
+.nv-row {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  box-sizing: border-box;
+}
+
+.nv-row--nowrap {
+  flex-wrap: nowrap;
+}
+
+.nv-row--justify-start {
+  justify-content: flex-start;
+}
+
+.nv-row--justify-center {
+  justify-content: center;
+}
+
+.nv-row--justify-end {
+  justify-content: flex-end;
+}
+
+.nv-row--justify-space-between {
+  justify-content: space-between;
+}
+
+.nv-row--justify-space-around {
+  justify-content: space-around;
+}
+
+.nv-row--align-top {
+  align-items: flex-start;
+}
+
+.nv-row--align-center {
+  align-items: center;
+}
+
+.nv-row--align-bottom {
+  align-items: flex-end;
+}
+</style>

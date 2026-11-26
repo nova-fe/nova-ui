@@ -1,0 +1,196 @@
+<template>
+  <view
+    class="nv-image"
+    :class="[round ? 'nv-image--round' : '', customClass]"
+    :style="rootStyle"
+    @click="onClick"
+  >
+    <image
+      v-if="src && !error"
+      class="nv-image__img"
+      :class="[round ? 'nv-image__img--round' : '']"
+      :style="imgStyle"
+      :src="src"
+      :mode="imageMode"
+      :lazy-load="lazyLoad"
+      @load="onLoad"
+      @error="onError"
+    />
+
+    <view v-if="loading && showLoading" class="nv-image__loading">
+      <slot name="loading">
+        <nv-icon :name="loadingIcon" :size="iconSize" color="#dcdee0" />
+      </slot>
+    </view>
+
+    <view v-if="error && showError" class="nv-image__error">
+      <slot name="error">
+        <nv-icon :name="errorIcon" :size="iconSize" color="#dcdee0" />
+      </slot>
+    </view>
+
+    <slot />
+  </view>
+</template>
+
+<script setup lang="ts">
+import { computed, ref, watch } from 'vue'
+import { addUnit, mergeStyle, type Numeric, type StyleInput } from '../../common/utils/style'
+
+export type NvImageFit = 'contain' | 'cover' | 'fill' | 'none' | 'scale-down'
+
+defineOptions({
+  name: 'NvImage',
+  externalClasses: ['custom-class']
+})
+
+const props = withDefaults(
+  defineProps<{
+    src?: string
+    width?: Numeric
+    height?: Numeric
+    fit?: NvImageFit
+    radius?: Numeric
+    round?: boolean
+    lazyLoad?: boolean
+    showLoading?: boolean
+    showError?: boolean
+    loadingIcon?: string
+    errorIcon?: string
+    iconSize?: Numeric
+    customClass?: string
+    customStyle?: StyleInput
+  }>(),
+  {
+    src: '',
+    width: '',
+    height: '',
+    fit: 'fill',
+    radius: '',
+    round: false,
+    lazyLoad: false,
+    showLoading: true,
+    showError: true,
+    loadingIcon: 'photo-o',
+    errorIcon: 'warning-o',
+    iconSize: 32,
+    customClass: '',
+    customStyle: ''
+  }
+)
+
+const emit = defineEmits<{
+  (e: 'click', event: unknown): void
+  (e: 'load', event: unknown): void
+  (e: 'error', event: unknown): void
+}>()
+
+const loading = ref(Boolean(props.src))
+const error = ref(false)
+
+watch(
+  () => props.src,
+  (val) => {
+    error.value = false
+    loading.value = Boolean(val)
+  }
+)
+
+const imageMode = computed(() => {
+  if (props.fit === 'contain') return 'aspectFit'
+  if (props.fit === 'cover') return 'aspectFill'
+  if (props.fit === 'none') return 'center'
+  if (props.fit === 'scale-down') return 'aspectFit'
+  return 'scaleToFill'
+})
+
+const resolvedRadius = computed(() => {
+  if (props.round) return '999px'
+  return addUnit(props.radius) || undefined
+})
+
+const rootStyle = computed(() =>
+  mergeStyle(
+    {
+      width: addUnit(props.width) || undefined,
+      height: addUnit(props.height) || undefined,
+      borderRadius: resolvedRadius.value
+    },
+    props.customStyle
+  )
+)
+
+const imgStyle = computed(() =>
+  mergeStyle({
+    borderRadius: resolvedRadius.value
+  })
+)
+
+const onLoad = (event: unknown) => {
+  loading.value = false
+  error.value = false
+  emit('load', event)
+}
+
+const onError = (event: unknown) => {
+  loading.value = false
+  error.value = true
+  emit('error', event)
+}
+
+const onClick = (event: unknown) => {
+  emit('click', event)
+}
+</script>
+
+<style lang="scss">
+.nv-image {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  background-color: var(--nv-background, #f7f8fa);
+}
+
+.nv-image--round {
+  border-radius: 999px;
+}
+
+.nv-image__img {
+  width: 100%;
+  height: 100%;
+  display: flex;
+}
+
+.nv-image__img--round {
+  border-radius: 999px;
+}
+
+.nv-image__loading {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  background-color: var(--nv-background, #f7f8fa);
+}
+
+.nv-image__error {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  background-color: var(--nv-background, #f7f8fa);
+}
+</style>

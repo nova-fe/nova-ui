@@ -1,0 +1,122 @@
+<template>
+  <view
+    class="nv-loading"
+    :class="[vertical ? 'nv-loading--vertical' : 'nv-loading--horizontal', customClass]"
+    :style="rootStyle"
+  >
+    <view class="nv-loading__spinner" :style="spinnerStyle" />
+    <text
+      v-if="hasText"
+      class="nv-loading__text"
+      :class="[vertical ? 'nv-loading__text--vertical' : 'nv-loading__text--horizontal']"
+      :style="textStyle"
+    >
+      <slot>{{ text }}</slot>
+    </text>
+  </view>
+</template>
+
+<script setup lang="ts">
+import { computed, useSlots } from 'vue'
+import { addUnit, mergeStyle, type Numeric, type StyleInput } from '../../common/utils/style'
+
+defineOptions({
+  name: 'NvLoading',
+  externalClasses: ['custom-class']
+})
+
+const props = withDefaults(
+  defineProps<{
+    color?: string
+    size?: Numeric
+    text?: string
+    textSize?: Numeric
+    textColor?: string
+    vertical?: boolean
+    customClass?: string
+    customStyle?: StyleInput
+  }>(),
+  {
+    color: '#c8c9cc',
+    size: 24,
+    text: '',
+    textSize: 14,
+    textColor: '',
+    vertical: false,
+    customClass: '',
+    customStyle: ''
+  }
+)
+
+const slots = useSlots()
+const hasText = computed(() => Boolean(props.text) || Boolean(slots.default))
+
+const rootStyle = computed(() => mergeStyle(props.customStyle))
+
+const spinnerStyle = computed(() => {
+  const dim = addUnit(props.size) || '24px'
+  return mergeStyle({
+    width: dim,
+    height: dim,
+    borderTopColor: props.color,
+    borderRightColor: props.color,
+    borderBottomColor: 'transparent',
+    borderLeftColor: 'transparent'
+  })
+})
+
+const textStyle = computed(() =>
+  mergeStyle({
+    fontSize: addUnit(props.textSize) || '14px',
+    color: props.textColor || props.color || undefined
+  })
+)
+</script>
+
+<style lang="scss">
+.nv-loading {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.nv-loading--horizontal {
+  flex-direction: row;
+}
+
+.nv-loading--vertical {
+  flex-direction: column;
+}
+
+.nv-loading__spinner {
+  width: 24px;
+  height: 24px;
+  border-width: 2px;
+  border-style: solid;
+  border-radius: 999px;
+  animation: nv-loading-rotate 0.8s linear infinite;
+}
+
+.nv-loading__text {
+  color: var(--nv-text-color-2, #969799);
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.nv-loading__text--horizontal {
+  margin-left: 8px;
+}
+
+.nv-loading__text--vertical {
+  margin-top: 8px;
+}
+
+@keyframes nv-loading-rotate {
+  0% {
+    transform: rotate(0deg);
+  }
+  100% {
+    transform: rotate(360deg);
+  }
+}
+</style>

@@ -1,0 +1,402 @@
+<template>
+  <view
+    class="nv-contact-edit"
+    :class="[customClass]"
+    :style="rootStyle"
+  >
+    <view class="nv-contact-edit__fields">
+      <view class="nv-contact-edit__field">
+        <view class="nv-contact-edit__row">
+          <view class="nv-contact-edit__label">
+            <text class="nv-contact-edit__label-text">姓名</text>
+          </view>
+          <view class="nv-contact-edit__control">
+            <input
+              class="nv-contact-edit__input"
+              :value="form.name"
+              placeholder="请填写姓名"
+              placeholder-style="color: #c8c9cc; font-size: 14px;"
+              @input="onNameInput"
+            />
+            <view
+              v-if="form.name !== ''"
+              class="nv-contact-edit__clear"
+              @click="clearName"
+            >
+              <nv-icon name="clear" :size="16" color="#c8c9cc" />
+            </view>
+          </view>
+        </view>
+        <view v-if="errors.name !== ''" class="nv-contact-edit__error">
+          <text class="nv-contact-edit__error-text">{{ errors.name }}</text>
+        </view>
+        <view class="nv-contact-edit__hairline" />
+      </view>
+
+      <view class="nv-contact-edit__field">
+        <view class="nv-contact-edit__row">
+          <view class="nv-contact-edit__label">
+            <text class="nv-contact-edit__label-text">电话</text>
+          </view>
+          <view class="nv-contact-edit__control">
+            <input
+              class="nv-contact-edit__input"
+              type="tel"
+              :value="form.tel"
+              placeholder="请填写手机号"
+              placeholder-style="color: #c8c9cc; font-size: 14px;"
+              @input="onTelInput"
+            />
+            <view
+              v-if="form.tel !== ''"
+              class="nv-contact-edit__clear"
+              @click="clearTel"
+            >
+              <nv-icon name="clear" :size="16" color="#c8c9cc" />
+            </view>
+          </view>
+        </view>
+        <view v-if="errors.tel !== ''" class="nv-contact-edit__error">
+          <text class="nv-contact-edit__error-text">{{ errors.tel }}</text>
+        </view>
+      </view>
+    </view>
+
+    <view v-if="showSetDefault" class="nv-contact-edit__default">
+      <text class="nv-contact-edit__default-label">{{ setDefaultLabel }}</text>
+      <view
+        class="nv-contact-edit__switch"
+        :class="[form.isDefault ? 'nv-contact-edit__switch--on' : '']"
+        @click="onToggleDefault"
+      >
+        <view class="nv-contact-edit__switch-node" />
+      </view>
+    </view>
+
+    <view class="nv-contact-edit__buttons">
+      <nv-button
+        type="danger"
+        round
+        block
+        :loading="isSaving"
+        text="保存"
+        @click="onSave"
+      />
+      <view v-if="isEdit" class="nv-contact-edit__delete-wrap">
+        <nv-button
+          type="default"
+          round
+          block
+          :loading="isDeleting"
+          text="删除"
+          @click="onDelete"
+        />
+      </view>
+    </view>
+  </view>
+</template>
+
+<script setup lang="ts">
+import { computed, reactive, watch } from 'vue'
+import { mergeStyle, type Numeric, type StyleInput } from '../../common/utils/style'
+
+export interface NvContactEditInfo {
+  id?: Numeric
+  name?: string
+  tel?: string
+  isDefault?: boolean
+}
+
+export interface NvContactEditResult {
+  id?: Numeric
+  name: string
+  tel: string
+  isDefault: boolean
+}
+
+defineOptions({
+  name: 'NvContactEdit',
+  externalClasses: ['custom-class']
+})
+
+const props = withDefaults(
+  defineProps<{
+    contactInfo?: NvContactEditInfo
+    isEdit?: boolean
+    isSaving?: boolean
+    isDeleting?: boolean
+    showSetDefault?: boolean
+    setDefaultLabel?: string
+    customClass?: string
+    customStyle?: StyleInput
+  }>(),
+  {
+    contactInfo: () => ({
+      name: '',
+      tel: '',
+      isDefault: false
+    }),
+    isEdit: false,
+    isSaving: false,
+    isDeleting: false,
+    showSetDefault: false,
+    setDefaultLabel: '设为默认联系人',
+    customClass: '',
+    customStyle: ''
+  }
+)
+
+const emit = defineEmits<{
+  (e: 'save', info: NvContactEditResult): void
+  (e: 'delete', info: NvContactEditResult): void
+  (e: 'change-default', value: boolean): void
+}>()
+
+const form = reactive<NvContactEditResult>({
+  id: undefined,
+  name: '',
+  tel: '',
+  isDefault: false
+})
+
+const errors = reactive({
+  name: '',
+  tel: ''
+})
+
+watch(
+  () => props.contactInfo,
+  (val) => {
+    const src = val ?? {}
+    form.id = src.id
+    form.name = src.name ?? ''
+    form.tel = src.tel ?? ''
+    form.isDefault = Boolean(src.isDefault)
+    errors.name = ''
+    errors.tel = ''
+  },
+  { deep: true, immediate: true }
+)
+
+const rootStyle = computed(() => mergeStyle(props.customStyle))
+
+const getInputValue = (event: unknown): string => {
+  const e = event as { detail?: { value?: string } }
+  return e?.detail?.value ?? ''
+}
+
+const onNameInput = (event: unknown) => {
+  form.name = getInputValue(event)
+  if (errors.name) errors.name = ''
+}
+
+const clearName = () => {
+  form.name = ''
+}
+
+const onTelInput = (event: unknown) => {
+  form.tel = getInputValue(event)
+  if (errors.tel) errors.tel = ''
+}
+
+const clearTel = () => {
+  form.tel = ''
+}
+
+const onToggleDefault = () => {
+  form.isDefault = !form.isDefault
+  emit('change-default', form.isDefault)
+}
+
+const snapshotInfo = (): NvContactEditResult => ({
+  id: form.id,
+  name: form.name.trim(),
+  tel: form.tel.trim(),
+  isDefault: form.isDefault
+})
+
+const validate = (): boolean => {
+  let valid = true
+  errors.name = ''
+  errors.tel = ''
+
+  if (form.name.trim() === '') {
+    errors.name = '请填写姓名'
+    valid = false
+  }
+
+  const telTrimmed = form.tel.trim()
+  if (telTrimmed === '' || !/^[+\d][\d\s-]{6,18}$/.test(telTrimmed)) {
+    errors.tel = '请填写正确的电话'
+    valid = false
+  }
+
+  return valid
+}
+
+const onSave = () => {
+  if (props.isSaving) return
+  if (!validate()) return
+  emit('save', snapshotInfo())
+}
+
+const onDelete = () => {
+  if (props.isDeleting) return
+  emit('delete', snapshotInfo())
+}
+</script>
+
+<style lang="scss">
+.nv-contact-edit {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  padding: 12px;
+  box-sizing: border-box;
+}
+
+.nv-contact-edit__fields {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  background-color: var(--nv-background-2, #ffffff);
+  border-radius: var(--nv-radius-lg, 8px);
+  overflow: hidden;
+}
+
+.nv-contact-edit__field {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  padding: 10px 16px;
+  box-sizing: border-box;
+}
+
+.nv-contact-edit__row {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  width: 100%;
+  min-height: 24px;
+}
+
+.nv-contact-edit__label {
+  width: 64px;
+  margin-right: 12px;
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+}
+
+.nv-contact-edit__label-text {
+  font-size: 14px;
+  line-height: 22px;
+  color: var(--nv-text-color, #323233);
+}
+
+.nv-contact-edit__control {
+  flex: 1;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  min-width: 0;
+}
+
+.nv-contact-edit__input {
+  flex: 1;
+  height: 24px;
+  font-size: 14px;
+  line-height: 24px;
+  color: var(--nv-text-color, #323233);
+  background-color: transparent;
+  min-width: 0;
+}
+
+.nv-contact-edit__clear {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  padding-left: 8px;
+  flex-shrink: 0;
+}
+
+.nv-contact-edit__error {
+  display: flex;
+  flex-direction: row;
+  padding-left: 76px;
+  margin-top: 4px;
+}
+
+.nv-contact-edit__error-text {
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--nv-danger-color, #ee0a24);
+}
+
+.nv-contact-edit__hairline {
+  position: absolute;
+  left: 16px;
+  right: 16px;
+  bottom: 0;
+  height: 0.5px;
+  background-color: var(--nv-border-color, #ebedf0);
+}
+
+.nv-contact-edit__default {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 12px;
+  padding: 12px 16px;
+  background-color: var(--nv-background-2, #ffffff);
+  border-radius: var(--nv-radius-lg, 8px);
+  box-sizing: border-box;
+}
+
+.nv-contact-edit__default-label {
+  font-size: 14px;
+  line-height: 22px;
+  color: var(--nv-text-color, #323233);
+}
+
+.nv-contact-edit__switch {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  width: 48px;
+  height: 28px;
+  padding: 2px;
+  border-radius: 999px;
+  background-color: #dcdee0;
+  box-sizing: border-box;
+}
+
+.nv-contact-edit__switch--on {
+  background-color: var(--nv-primary-color, #1989fa);
+  justify-content: flex-end;
+}
+
+.nv-contact-edit__switch-node {
+  width: 24px;
+  height: 24px;
+  border-radius: 999px;
+  background-color: #ffffff;
+}
+
+.nv-contact-edit__buttons {
+  display: flex;
+  flex-direction: column;
+  padding: 28px 4px 12px;
+  box-sizing: border-box;
+}
+
+.nv-contact-edit__delete-wrap {
+  display: flex;
+  flex-direction: column;
+  margin-top: 12px;
+}
+</style>

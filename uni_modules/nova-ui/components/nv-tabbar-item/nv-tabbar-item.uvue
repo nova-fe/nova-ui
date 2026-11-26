@@ -1,0 +1,159 @@
+<template>
+  <view
+    class="nv-tabbar-item"
+    :class="[isActive ? 'nv-tabbar-item--active' : '', customClass]"
+    :style="rootStyle"
+    @click="onClick"
+  >
+    <view class="nv-tabbar-item__icon">
+      <slot name="icon" :active="isActive">
+        <nv-icon
+          v-if="icon"
+          :name="icon"
+          :size="22"
+          :color="resolvedColor"
+          :dot="dot"
+          :badge="badge"
+        />
+      </slot>
+    </view>
+    <text
+      v-if="text !== ''"
+      class="nv-tabbar-item__text"
+      :class="[isActive ? 'nv-tabbar-item__text--active' : '']"
+      :style="textStyle"
+      :max-lines="1"
+    >{{ text }}</text>
+    <text
+      v-else-if="$slots.default"
+      class="nv-tabbar-item__text"
+      :class="[isActive ? 'nv-tabbar-item__text--active' : '']"
+      :style="textStyle"
+      :max-lines="1"
+    >
+      <slot />
+    </text>
+  </view>
+</template>
+
+<script setup lang="ts">
+import { computed } from 'vue'
+import { useParent } from '../../common/composables/useRelation'
+import { isDef, mergeStyle, type Numeric, type StyleInput } from '../../common/utils/style'
+import { TABBAR_KEY } from '../nv-tabbar/context'
+
+defineOptions({
+  name: 'NvTabbarItem',
+  externalClasses: ['custom-class']
+})
+
+const props = withDefaults(
+  defineProps<{
+    name?: Numeric
+    icon?: string
+    dot?: boolean
+    badge?: Numeric
+    text?: string
+    url?: string
+    linkType?: 'navigateTo' | 'redirectTo' | 'reLaunch' | 'switchTab'
+    customClass?: string
+    customStyle?: StyleInput
+  }>(),
+  {
+    name: undefined,
+    icon: '',
+    dot: false,
+    badge: undefined,
+    text: '',
+    url: '',
+    linkType: 'navigateTo',
+    customClass: '',
+    customStyle: ''
+  }
+)
+
+const emit = defineEmits<{
+  (e: 'click', event: unknown): void
+}>()
+
+const { parent, index } = useParent(TABBAR_KEY)
+
+const itemName = computed<Numeric>(() => {
+  if (isDef(props.name) && props.name !== '') {
+    return props.name
+  }
+  return index.value
+})
+
+const isActive = computed(() => {
+  if (!parent) return false
+  return String(parent.props.getActive()) === String(itemName.value)
+})
+
+const resolvedColor = computed(() => {
+  if (isActive.value) {
+    return parent?.props.getActiveColor() || '#1989fa'
+  }
+  return parent?.props.getInactiveColor() || '#646566'
+})
+
+const rootStyle = computed(() => mergeStyle(props.customStyle))
+
+const textStyle = computed(() =>
+  mergeStyle({
+    color: resolvedColor.value
+  })
+)
+
+const onClick = (event: unknown) => {
+  if (parent) {
+    parent.props.setActive(itemName.value)
+  }
+  emit('click', event)
+  if (props.url) {
+    if (props.linkType === 'redirectTo') {
+      uni.redirectTo({ url: props.url })
+    } else if (props.linkType === 'reLaunch') {
+      uni.reLaunch({ url: props.url })
+    } else if (props.linkType === 'switchTab') {
+      uni.switchTab({ url: props.url })
+    } else {
+      uni.navigateTo({ url: props.url })
+    }
+  }
+}
+</script>
+
+<style lang="scss">
+.nv-tabbar-item {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  height: 50px;
+  padding: 4px 0;
+  box-sizing: border-box;
+  overflow: visible;
+}
+
+.nv-tabbar-item__icon {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 4px;
+  overflow: visible;
+}
+
+.nv-tabbar-item__text {
+  font-size: 12px;
+  line-height: 14px;
+  color: var(--nv-text-color-2, #646566);
+  text-align: center;
+}
+
+.nv-tabbar-item__text--active {
+  color: var(--nv-primary-color, #1989fa);
+}
+</style>

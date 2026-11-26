@@ -1,0 +1,315 @@
+<template>
+  <scroll-view class="page-scroll" scroll-y>
+    <nv-config-provider>
+      <nv-pull-refresh
+        v-if="isShow('pull-refresh')"
+        v-model="refreshing"
+        success-text="刷新成功"
+        @refresh="onRefresh"
+      >
+        <view class="refresh-banner">
+          <text class="refresh-txt">下拉此处体验 PullRefresh（刷新次数：{{ refreshCount }}）</text>
+        </view>
+      </nv-pull-refresh>
+
+      <view class="page-body">
+        <view v-if="isShow('dropdown-menu')" class="sec-flat">
+          <text class="sec-title-pad">DropdownMenu 下拉菜单</text>
+          <nv-dropdown-menu>
+            <nv-dropdown-item v-model="drop1" :options="dropOpt1" />
+            <nv-dropdown-item v-model="drop2" :options="dropOpt2" />
+          </nv-dropdown-menu>
+        </view>
+
+        <view v-if="isShow('barrage')" class="sec">
+          <text class="sec-title">Barrage 弹幕</text>
+          <view class="barrage-wrap">
+            <nv-barrage v-model="barrageList" :rows="3">
+              <view class="barrage-stage">
+                <text class="barrage-hint">弹幕容器</text>
+              </view>
+            </nv-barrage>
+          </view>
+        </view>
+
+        <view v-if="isShow('swipe-cell')" class="sec">
+          <text class="sec-title">SwipeCell 滑动单元格（向左滑动）</text>
+          <nv-swipe-cell :right-width="64">
+            <nv-cell title="左滑删除示例" value="内容" />
+            <template #right>
+              <nv-button type="danger" square custom-class="swipe-del" @click="showToast('点击删除')">删除</nv-button>
+            </template>
+          </nv-swipe-cell>
+        </view>
+
+        <view v-if="isShow('loading')" class="sec">
+          <text class="sec-title">Loading 加载</text>
+          <view class="card">
+            <nv-space :size="20" align="center" wrap>
+              <nv-loading />
+              <nv-loading color="#1989fa" text="加载中..." />
+              <nv-loading color="#07c160" text="垂直排版" vertical />
+            </nv-space>
+          </view>
+        </view>
+
+        <view v-if="isShow('action-sheet')" class="sec-flat">
+          <nv-cell-group title="ActionSheet 动作面板" inset>
+            <nv-cell title="基础动作面板" is-link @click="showSheet = true" />
+          </nv-cell-group>
+        </view>
+
+        <view v-if="isShow('share-sheet')" class="sec-flat">
+          <nv-cell-group title="ShareSheet 分享面板" inset>
+            <nv-cell title="展示分享面板" is-link @click="showShare = true" />
+          </nv-cell-group>
+        </view>
+
+        <view v-if="isShow('notify')" class="sec-flat">
+          <nv-cell-group title="Notify 消息通知" inset>
+            <nv-cell title="主要通知" is-link @click="onNotify('primary')" />
+            <nv-cell title="成功通知" is-link @click="onNotify('success')" />
+            <nv-cell title="危险通知" is-link @click="onNotify('danger')" />
+            <nv-cell title="警告通知" is-link @click="onNotify('warning')" />
+          </nv-cell-group>
+        </view>
+
+        <view v-if="isShow('dialog')" class="sec-flat">
+          <nv-cell-group title="Dialog 弹出框" inset>
+            <nv-cell title="确认弹窗" is-link @click="onDialog" />
+            <nv-cell title="圆角按钮风格" is-link @click="onRoundDialog" />
+          </nv-cell-group>
+        </view>
+
+        <view v-if="isShow('overlay')" class="sec-flat">
+          <nv-cell-group title="Overlay 遮罩层" inset>
+            <nv-cell title="显示遮罩层" is-link @click="showOverlay = true" />
+          </nv-cell-group>
+        </view>
+
+        <view v-if="isShow('floating-panel')" class="sec-flat">
+          <nv-cell-group title="FloatingPanel 浮动面板" inset>
+            <nv-cell :title="showPanel ? '隐藏浮动面板' : '显示浮动面板'" is-link @click="showPanel = !showPanel" />
+          </nv-cell-group>
+        </view>
+
+        <view v-if="isShow('floating-bubble')" class="sec">
+          <text class="sec-title">FloatingBubble 浮动气泡</text>
+          <view class="card">
+            <text class="panel-txt">右下角蓝色圆形气泡支持自由拖动，松手后自动磁吸贴边。</text>
+          </view>
+        </view>
+      </view>
+
+      <nv-action-sheet
+        v-model:show="showSheet"
+        :actions="sheetActions"
+        cancel-text="取消"
+        description="请选择操作"
+        close-on-click-action
+        @select="onSheetSelect"
+      />
+
+      <nv-share-sheet
+        v-model:show="showShare"
+        title="立即分享给好友"
+        :options="shareOptions"
+        @select="onShareSelect"
+      />
+
+      <nv-overlay :show="showOverlay" @click="showOverlay = false" />
+
+      <nv-floating-panel v-if="showPanel" v-model:height="panelHeight" :anchors="[100, 260, 420]">
+        <view class="panel-inner">
+          <text class="panel-txt">当前浮动面板高度：{{ Math.round(panelHeight) }}px（可上下拖拽）</text>
+        </view>
+      </nv-floating-panel>
+
+      <nv-floating-bubble v-if="isShow('floating-bubble')" icon="chat-o" magnetic="x" @click="showToast('点击了浮动气泡')" />
+      <nv-portal />
+    </nv-config-provider>
+  </scroll-view>
+</template>
+
+<script setup lang="ts">
+import { ref } from 'vue'
+import { onLoad } from '@dcloudio/uni-app'
+import { showConfirmDialog, showDialog, showNotify, showToast, type NvNotifyType } from '@/uni_modules/nova-ui/index'
+
+const activeComp = ref('')
+const isShow = (key: string) => !activeComp.value || activeComp.value === key
+
+const showPanel = ref(false)
+
+onLoad((options) => {
+  const comp = options?.comp ? decodeURIComponent(String(options.comp)) : ''
+  const title = options?.title ? decodeURIComponent(String(options.title)) : ''
+  activeComp.value = comp
+  if (comp === 'floating-panel') {
+    showPanel.value = true
+  }
+  if (title) {
+    uni.setNavigationBarTitle({ title })
+  }
+})
+
+const refreshing = ref(false)
+const refreshCount = ref(0)
+const drop1 = ref(0)
+const drop2 = ref('a')
+const dropOpt1 = [
+  { text: '全部商品', value: 0 },
+  { text: '新款商品', value: 1 },
+  { text: '活动商品', value: 2 }
+]
+const dropOpt2 = [
+  { text: '默认排序', value: 'a' },
+  { text: '好评排序', value: 'b' },
+  { text: '销量排序', value: 'c' }
+]
+
+const barrageList = ref([
+  { id: 1, text: 'uni-app x 蒸汽模式真丝滑' },
+  { id: 2, text: 'Nova UI 跨 6 端一致呈现' },
+  { id: 3, text: '参考 Vant 4 全量实现' }
+])
+
+const showSheet = ref(false)
+const sheetActions = [
+  { name: '选项一' },
+  { name: '选项二', subname: '描述信息' },
+  { name: '危险操作', color: '#ee0a24' }
+]
+
+const showShare = ref(false)
+const shareOptions = [
+  { name: '微信', icon: 'wechat' },
+  { name: '朋友圈', icon: 'wechat-moments' },
+  { name: '微博', icon: 'weibo' },
+  { name: '复制链接', icon: 'link-o' }
+]
+
+const showOverlay = ref(false)
+const panelHeight = ref(180)
+
+const onRefresh = () => {
+  setTimeout(() => {
+    refreshCount.value += 1
+    refreshing.value = false
+  }, 800)
+}
+const onSheetSelect = (action: { name: string }) => showToast(`选中：${action.name}`)
+const onShareSelect = (option: { name: string }) => {
+  showShare.value = false
+  showToast(`分享至：${option.name}`)
+}
+const onNotify = (type: NvNotifyType) => showNotify({ type, message: `这是一条 ${type} 顶部通知` })
+const onDialog = () => {
+  showConfirmDialog({ title: '提示', message: '确认执行此操作吗？' })
+    .then(() => showToast('已确认'))
+    .catch(() => showToast('已取消'))
+}
+const onRoundDialog = () => {
+  showDialog({ title: '圆角按钮', message: 'Vant 4 round-button 主题弹窗', theme: 'round-button', showCancelButton: true })
+    .then(() => showToast('已确认'))
+    .catch(() => showToast('已取消'))
+}
+</script>
+
+<style lang="scss">
+.page-scroll {
+  flex: 1;
+  height: 100%;
+}
+
+.page-body {
+  display: flex;
+  flex-direction: column;
+  padding-bottom: 120px;
+}
+
+.refresh-banner {
+  padding: 16px;
+  background-color: var(--nv-background-2, #ffffff);
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+}
+
+.refresh-txt {
+  font-size: 13px;
+  line-height: 20px;
+  color: var(--nv-text-color-2, #969799);
+}
+
+.sec {
+  padding: 14px 16px 4px 16px;
+  display: flex;
+  flex-direction: column;
+  overflow: visible;
+}
+
+.sec-flat {
+  display: flex;
+  flex-direction: column;
+  margin-top: 8px;
+}
+
+.sec-title {
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--nv-text-color-2, #969799);
+  margin-bottom: 10px;
+}
+
+.sec-title-pad {
+  padding: 8px 16px;
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--nv-text-color-2, #969799);
+}
+
+.card {
+  padding: 16px 14px;
+  border-radius: 8px;
+  background-color: var(--nv-background-2, #ffffff);
+  display: flex;
+  flex-direction: column;
+}
+
+.barrage-wrap {
+  height: 120px;
+  border-radius: 8px;
+  overflow: hidden;
+  background-color: #1c1c1e;
+}
+
+.barrage-stage {
+  height: 120px;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+}
+
+.barrage-hint {
+  font-size: 13px;
+  line-height: 18px;
+  color: #666666;
+}
+
+.swipe-del {
+  height: 44px;
+}
+
+.panel-inner {
+  padding: 16px;
+}
+
+.panel-txt {
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--nv-text-color, #323233);
+}
+</style>

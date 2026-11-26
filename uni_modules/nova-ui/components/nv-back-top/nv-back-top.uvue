@@ -1,0 +1,92 @@
+<template>
+  <view
+    v-if="visible"
+    class="nv-back-top"
+    :class="[customClass]"
+    :style="rootStyle"
+    hover-class="nv-back-top--active"
+    :hover-stay-time="80"
+    @click="onClick"
+  >
+    <slot>
+      <nv-icon name="back-top" :size="20" color="#ffffff" />
+    </slot>
+  </view>
+</template>
+
+<script setup lang="ts">
+import { computed } from 'vue'
+import { addUnit, mergeStyle, type Numeric, type StyleInput } from '../../common/utils/style'
+
+defineOptions({
+  name: 'NvBackTop',
+  externalClasses: ['custom-class']
+})
+
+const props = withDefaults(
+  defineProps<{
+    right?: Numeric
+    bottom?: Numeric
+    offset?: Numeric
+    scrollTop?: number
+    zIndex?: Numeric
+    duration?: number
+    customClass?: string
+    customStyle?: StyleInput
+  }>(),
+  {
+    right: 30,
+    bottom: 40,
+    offset: 200,
+    scrollTop: 0,
+    zIndex: 100,
+    duration: 300,
+    customClass: '',
+    customStyle: ''
+  }
+)
+
+const emit = defineEmits<{
+  (e: 'click', event: unknown): void
+}>()
+
+const visible = computed(() => props.scrollTop >= Number(props.offset))
+
+const rootStyle = computed(() =>
+  mergeStyle(
+    {
+      right: addUnit(props.right) || '30px',
+      bottom: addUnit(props.bottom) || '40px',
+      zIndex: props.zIndex
+    },
+    props.customStyle
+  )
+)
+
+const onClick = (event: unknown) => {
+  emit('click', event)
+  uni.pageScrollTo({
+    scrollTop: 0,
+    duration: props.duration
+  })
+}
+</script>
+
+<style lang="scss">
+.nv-back-top {
+  position: fixed;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 999px;
+  background-color: var(--nv-primary-color, #1989fa);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.16);
+}
+
+.nv-back-top--active {
+  opacity: 0.78;
+}
+</style>

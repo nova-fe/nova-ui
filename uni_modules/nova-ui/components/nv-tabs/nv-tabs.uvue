@@ -1,0 +1,456 @@
+<template>
+  <view class="nv-tabs" :class="[customClass]" :style="rootStyle">
+    <view
+      class="nv-tabs__wrap"
+      :class="[
+        type === 'card' ? 'nv-tabs__wrap--card' : '',
+        border && type === 'line' ? 'nv-tabs__wrap--border' : ''
+      ]"
+      :style="wrapStyle"
+    >
+      <slot name="nav-left" />
+
+      <scroll-view
+        v-if="isScrollable"
+        class="nv-tabs__scroll"
+        :scroll-x="true"
+        :show-scrollbar="false"
+      >
+        <view
+          class="nv-tabs__nav nv-tabs__nav--scrollable"
+          :class="[type === 'card' ? 'nv-tabs__nav--card' : '']"
+          :style="navStyle"
+        >
+          <view
+            v-for="(item, idx) in tabItems"
+            :key="item.id"
+            class="nv-tabs__tab nv-tabs__tab--scrollable"
+            :class="getTabClasses(item, idx)"
+            :style="getTabStyle(item, idx)"
+            @click="onClickTab(item, idx, $event)"
+          >
+            <view class="nv-tabs__tab-inner">
+              <nv-badge :dot="item.dot" :content="item.badge">
+                <text
+                  class="nv-tabs__tab-text"
+                  :class="getTabTextClasses(item)"
+                  :style="getTabTextStyle(item)"
+                  :max-lines="1"
+                >{{ item.title }}</text>
+              </nv-badge>
+            </view>
+            <view
+              v-if="type === 'line' && item.active"
+              class="nv-tabs__line"
+              :style="lineStyle"
+            />
+          </view>
+        </view>
+      </scroll-view>
+
+      <view
+        v-else
+        class="nv-tabs__nav"
+        :class="[
+          type === 'card' ? 'nv-tabs__nav--card' : '',
+          shrink ? 'nv-tabs__nav--shrink' : ''
+        ]"
+        :style="navStyle"
+      >
+        <view
+          v-for="(item, idx) in tabItems"
+          :key="item.id"
+          class="nv-tabs__tab"
+          :class="getTabClasses(item, idx)"
+          :style="getTabStyle(item, idx)"
+          @click="onClickTab(item, idx, $event)"
+        >
+          <view class="nv-tabs__tab-inner">
+            <nv-badge :dot="item.dot" :content="item.badge">
+              <text
+                class="nv-tabs__tab-text"
+                :class="getTabTextClasses(item)"
+                :style="getTabTextStyle(item)"
+                :max-lines="1"
+              >{{ item.title }}</text>
+            </nv-badge>
+          </view>
+          <view
+            v-if="type === 'line' && item.active"
+            class="nv-tabs__line"
+            :style="lineStyle"
+          />
+        </view>
+      </view>
+
+      <slot name="nav-right" />
+    </view>
+
+    <slot name="nav-bottom" />
+
+    <view class="nv-tabs__content">
+      <slot />
+    </view>
+  </view>
+</template>
+
+<script setup lang="ts">
+import { computed } from 'vue'
+import { useChildren } from '../../common/composables/useRelation'
+import { addUnit, isDef, mergeStyle, type Numeric, type StyleInput } from '../../common/utils/style'
+import { TABS_KEY, type NvTabsType } from './context'
+
+defineOptions({
+  name: 'NvTabs',
+  externalClasses: ['custom-class']
+})
+
+const props = withDefaults(
+  defineProps<{
+    active?: Numeric
+    type?: NvTabsType
+    color?: string
+    background?: string
+    lineWidth?: Numeric
+    lineHeight?: Numeric
+    animated?: boolean
+    border?: boolean
+    shrink?: boolean
+    scrollable?: boolean
+    swipeThreshold?: number
+    titleActiveColor?: string
+    titleInactiveColor?: string
+    customClass?: string
+    customStyle?: StyleInput
+  }>(),
+  {
+    active: 0,
+    type: 'line',
+    color: '',
+    background: '',
+    lineWidth: 40,
+    lineHeight: 3,
+    animated: false,
+    border: false,
+    shrink: false,
+    scrollable: false,
+    swipeThreshold: 5,
+    titleActiveColor: '',
+    titleInactiveColor: '',
+    customClass: '',
+    customStyle: ''
+  }
+)
+
+const emit = defineEmits<{
+  (e: 'update:active', value: Numeric): void
+  (e: 'change', name: Numeric, title: string): void
+  (
+    e: 'click-tab',
+    payload: { name: Numeric; title: string; event: unknown; disabled: boolean }
+  ): void
+}>()
+
+const resolveTabName = (name: Numeric | undefined, index: number): Numeric => {
+  if (isDef(name) && name !== '') {
+    return name
+  }
+  return index
+}
+
+const isTabActive = (name: Numeric | undefined, index: number): boolean => {
+  const resolved = resolveTabName(name, index)
+  return String(props.active) === String(resolved)
+}
+
+const { children } = useChildren(TABS_KEY, {
+  getActive: () => props.active,
+  getAnimated: () => props.animated,
+  isTabActive
+})
+
+interface TabRenderItem {
+  id: number
+  name: Numeric
+  title: string
+  disabled: boolean
+  dot: boolean
+  badge: Numeric | undefined
+  active: boolean
+}
+
+const tabItems = computed<TabRenderItem[]>(() =>
+  children.map((child, idx) => {
+    const rawName = child.exposed.getName()
+    const resolvedName = resolveTabName(rawName, idx)
+    return {
+      id: child.id,
+      name: resolvedName,
+      title: child.exposed.getTitle(),
+      disabled: child.exposed.getDisabled(),
+      dot: child.exposed.getDot(),
+      badge: child.exposed.getBadge(),
+      active: isTabActive(rawName, idx)
+    }
+  })
+)
+
+const isScrollable = computed(
+  () => props.scrollable || (!props.shrink && tabItems.value.length > props.swipeThreshold)
+)
+
+const rootStyle = computed(() => mergeStyle(props.customStyle))
+
+const wrapStyle = computed(() =>
+  mergeStyle({
+    backgroundColor: props.background || undefined
+  })
+)
+
+const navStyle = computed(() => {
+  if (props.type === 'card' && props.color) {
+    return mergeStyle({ borderColor: props.color })
+  }
+  return ''
+})
+
+const lineStyle = computed(() =>
+  mergeStyle({
+    width: addUnit(props.lineWidth) || '40px',
+    height: addUnit(props.lineHeight) || '3px',
+    backgroundColor: props.color || undefined
+  })
+)
+
+const getTabClasses = (item: TabRenderItem, idx: number): string[] => {
+  const list: string[] = []
+  if (props.shrink) list.push('nv-tabs__tab--shrink')
+  if (item.disabled) list.push('nv-tabs__tab--disabled')
+  if (props.type === 'card') {
+    list.push('nv-tabs__tab--card')
+    if (idx < tabItems.value.length - 1) {
+      list.push('nv-tabs__tab--card-divider')
+    }
+    if (item.active) {
+      list.push('nv-tabs__tab--card-active')
+    }
+  } else if (item.active) {
+    list.push('nv-tabs__tab--active')
+  }
+  return list
+}
+
+const getTabStyle = (item: TabRenderItem, idx: number): string => {
+  if (props.type !== 'card') return ''
+  const style: Record<string, string | undefined> = {}
+  if (props.color) {
+    if (idx < tabItems.value.length - 1) {
+      style.borderRightColor = props.color
+    }
+    if (item.active) {
+      style.backgroundColor = props.color
+    }
+  }
+  return mergeStyle(style)
+}
+
+const getTabTextClasses = (item: TabRenderItem): string[] => {
+  const list: string[] = []
+  if (item.disabled) {
+    list.push('nv-tabs__tab-text--disabled')
+    return list
+  }
+  if (props.type === 'card') {
+    list.push(item.active ? 'nv-tabs__tab-text--card-active' : 'nv-tabs__tab-text--card')
+  } else if (item.active) {
+    list.push('nv-tabs__tab-text--active')
+  }
+  return list
+}
+
+const getTabTextStyle = (item: TabRenderItem): string => {
+  if (item.disabled) return ''
+  if (props.type === 'card') {
+    if (item.active) {
+      return mergeStyle({ color: props.titleActiveColor || '#ffffff' })
+    }
+    return mergeStyle({ color: props.titleInactiveColor || props.color || undefined })
+  }
+  if (item.active && props.titleActiveColor) {
+    return mergeStyle({ color: props.titleActiveColor })
+  }
+  if (!item.active && props.titleInactiveColor) {
+    return mergeStyle({ color: props.titleInactiveColor })
+  }
+  return ''
+}
+
+const onClickTab = (item: TabRenderItem, _idx: number, event: unknown) => {
+  emit('click-tab', {
+    name: item.name,
+    title: item.title,
+    event,
+    disabled: item.disabled
+  })
+  if (item.disabled) return
+  if (String(props.active) !== String(item.name)) {
+    emit('update:active', item.name)
+    emit('change', item.name, item.title)
+  }
+}
+</script>
+
+<style lang="scss">
+.nv-tabs {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+}
+
+.nv-tabs__wrap {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  width: 100%;
+  height: 44px;
+  background-color: var(--nv-background-2, #ffffff);
+  box-sizing: border-box;
+}
+
+.nv-tabs__wrap--card {
+  height: 30px;
+  padding: 0 16px;
+  background-color: transparent;
+}
+
+.nv-tabs__wrap--border {
+  border-bottom-width: 0.5px;
+  border-bottom-style: solid;
+  border-bottom-color: var(--nv-border-color, #ebedf0);
+}
+
+.nv-tabs__scroll {
+  flex: 1;
+  width: 100%;
+  height: 100%;
+}
+
+.nv-tabs__nav {
+  flex: 1;
+  display: flex;
+  flex-direction: row;
+  align-items: stretch;
+  height: 100%;
+  box-sizing: border-box;
+}
+
+.nv-tabs__nav--scrollable {
+  flex: 0;
+  flex-shrink: 0;
+  padding: 0 8px;
+}
+
+.nv-tabs__nav--shrink {
+  justify-content: flex-start;
+  padding: 0 8px;
+}
+
+.nv-tabs__nav--card {
+  border-width: 1px;
+  border-style: solid;
+  border-color: var(--nv-primary-color, #1989fa);
+  border-radius: var(--nv-radius-sm, 2px);
+  overflow: hidden;
+}
+
+.nv-tabs__tab {
+  position: relative;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 0 8px;
+  height: 100%;
+  box-sizing: border-box;
+  overflow: visible;
+}
+
+.nv-tabs__tab--scrollable {
+  flex: 0;
+  flex-shrink: 0;
+  padding: 0 12px;
+}
+
+.nv-tabs__tab--shrink {
+  flex: 0;
+  flex-shrink: 0;
+  padding: 0 12px;
+}
+
+.nv-tabs__tab--disabled {
+  opacity: 0.5;
+}
+
+.nv-tabs__tab--card {
+  background-color: var(--nv-background-2, #ffffff);
+}
+
+.nv-tabs__tab--card-divider {
+  border-right-width: 1px;
+  border-right-style: solid;
+  border-right-color: var(--nv-primary-color, #1989fa);
+}
+
+.nv-tabs__tab--card-active {
+  background-color: var(--nv-primary-color, #1989fa);
+}
+
+.nv-tabs__tab-inner {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  overflow: visible;
+}
+
+.nv-tabs__tab-text {
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--nv-text-color-2, #646566);
+  text-align: center;
+}
+
+.nv-tabs__tab-text--active {
+  font-weight: 500;
+  color: var(--nv-text-color, #323233);
+}
+
+.nv-tabs__tab-text--card {
+  color: var(--nv-primary-color, #1989fa);
+}
+
+.nv-tabs__tab-text--card-active {
+  color: #ffffff;
+  font-weight: 500;
+}
+
+.nv-tabs__tab-text--disabled {
+  color: var(--nv-text-color-3, #c8c9cc);
+}
+
+.nv-tabs__line {
+  position: absolute;
+  bottom: 0;
+  width: 40px;
+  height: 3px;
+  border-radius: 3px;
+  background-color: var(--nv-primary-color, #1989fa);
+}
+
+.nv-tabs__content {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+}
+</style>

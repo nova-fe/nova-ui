@@ -1,0 +1,206 @@
+<template>
+  <view class="nv-count-down" :class="[customClass]" :style="rootStyle">
+    <slot :current="current">
+      <text class="nv-count-down__text">{{ formattedTime }}</text>
+    </slot>
+  </view>
+</template>
+
+<script setup lang="ts">
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { mergeStyle, type StyleInput } from '../../common/utils/style'
+
+export interface NvCountDownTime {
+  total: number
+  days: number
+  hours: number
+  minutes: number
+  seconds: number
+  milliseconds: number
+}
+
+defineOptions({
+  name: 'NvCountDown',
+  externalClasses: ['custom-class']
+})
+
+const props = withDefaults(
+  defineProps<{
+    time?: number
+    format?: string
+    autoStart?: boolean
+    millisecond?: boolean
+    customClass?: string
+    customStyle?: StyleInput
+  }>(),
+  {
+    time: 0,
+    format: 'HH:mm:ss',
+    autoStart: true,
+    millisecond: false,
+    customClass: '',
+    customStyle: ''
+  }
+)
+
+const emit = defineEmits<{
+  (e: 'change', current: NvCountDownTime): void
+  (e: 'finish'): void
+}>()
+
+const SECOND = 1000
+const MINUTE = 60 * SECOND
+const HOUR = 60 * MINUTE
+const DAY = 24 * HOUR
+
+const padZero = (num: number, targetLength = 2): string => {
+  let str = String(num)
+  while (str.length < targetLength) {
+    str = '0' + str
+  }
+  return str
+}
+
+const parseTime = (ms: number): NvCountDownTime => {
+  const total = Math.max(0, Math.floor(ms))
+  const days = Math.floor(total / DAY)
+  const hours = Math.floor((total % DAY) / HOUR)
+  const minutes = Math.floor((total % HOUR) / MINUTE)
+  const seconds = Math.floor((total % MINUTE) / SECOND)
+  const milliseconds = Math.floor(total % SECOND)
+  return { total, days, hours, minutes, seconds, milliseconds }
+}
+
+const parseFormat = (format: string, currentTime: NvCountDownTime): string => {
+  let { days, hours, minutes, seconds, milliseconds } = currentTime
+  let result = format
+
+  if (result.includes('DD')) {
+    result = result.replace('DD', padZero(days))
+  } else {
+    hours += days * 24
+  }
+
+  if (result.includes('HH')) {
+    result = result.replace('HH', padZero(hours))
+  } else {
+    minutes += hours * 60
+  }
+
+  if (result.includes('mm')) {
+    result = result.replace('mm', padZero(minutes))
+  } else {
+    seconds += minutes * 60
+  }
+
+  if (result.includes('ss')) {
+    result = result.replace('ss', padZero(seconds))
+  } else {
+    milliseconds += seconds * 1000
+  }
+
+  if (result.includes('S')) {
+    const ms = padZero(milliseconds, 3)
+    if (result.includes('SSS')) {
+      result = result.replace('SSS', ms)
+    } else if (result.includes('SS')) {
+      result = result.replace('SS', ms.slice(0, 2))
+    } else {
+      result = result.replace('S', ms.slice(0, 1))
+    }
+  }
+
+  return result
+}
+
+const remain = ref<number>(Math.max(0, Number(props.time) || 0))
+let counting = false
+let endTime = 0
+let timer: ReturnType<typeof setInterval> | null = null
+
+const current = computed<NvCountDownTime>(() => parseTime(remain.value))
+const formattedTime = computed<string>(() => parseFormat(props.format, current.value))
+const rootStyle = computed(() => mergeStyle(props.customStyle))
+
+const clearTick = () => {
+  if (timer !== null) {
+    clearInterval(timer)
+    timer = null
+  }
+}
+
+const setRemain = (value: number) => {
+  const next = Math.max(0, value)
+  const prevSec = Math.floor(remain.value / 1000)
+  const nextSec = Math.floor(next / 1000)
+  remain.value = next
+
+  if (props.millisecond || prevSec !== nextSec || next === 0) {
+    emit('change', current.value)
+  }
+
+  if (next === 0) {
+    pause()
+    emit('finish')
+  }
+}
+
+const start = () => {
+  if (counting) return
+  if (remain.value <= 0) return
+  counting = true
+  endTime = Date.now() + remain.value
+  const interval = props.millisecond ? 30 : 100
+  clearTick()
+  timer = setInterval(() => {
+    setRemain(endTime - Date.now())
+  }, interval)
+}
+
+const pause = () => {
+  counting = false
+  clearTick()
+}
+
+const reset = (totalTime?: number) => {
+  pause()
+  const nextTime = totalTime !== undefined ? totalTime : Number(props.time) || 0
+  remain.value = Math.max(0, nextTime)
+  emit('change', current.value)
+  if (props.autoStart && remain.value > 0) {
+    start()
+  }
+}
+
+watch(
+  () => props.time,
+  () => {
+    reset()
+  },
+  { immediate: true }
+)
+
+onBeforeUnmount(() => {
+  pause()
+})
+
+defineExpose({
+  start,
+  pause,
+  reset
+})
+</script>
+
+<style lang="scss">
+.nv-count-down {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+}
+
+.nv-count-down__text {
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--nv-text-color, #323233);
+}
+</style>

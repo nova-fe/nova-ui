@@ -1,0 +1,302 @@
+<template>
+  <view
+    class="nv-card"
+    :class="[customClass]"
+    :style="rootStyle"
+  >
+    <view class="nv-card__header">
+      <view
+        v-if="hasThumb"
+        class="nv-card__thumb"
+        @click="onClickThumb"
+      >
+        <slot name="thumb">
+          <image
+            v-if="thumb !== ''"
+            class="nv-card__img"
+            :src="thumb"
+            mode="aspectFill"
+          />
+        </slot>
+        <view v-if="tag !== ''" class="nv-card__tag">
+          <nv-tag mark type="danger" :text="tag" />
+        </view>
+      </view>
+
+      <view
+        class="nv-card__content"
+        :class="[centered ? 'nv-card__content--centered' : '']"
+      >
+        <view class="nv-card__top">
+          <slot name="title">
+            <text
+              v-if="title !== ''"
+              class="nv-card__title"
+              :max-lines="2"
+            >{{ title }}</text>
+          </slot>
+
+          <slot name="desc">
+            <text
+              v-if="desc !== ''"
+              class="nv-card__desc"
+              :max-lines="1"
+            >{{ desc }}</text>
+          </slot>
+
+          <view v-if="$slots.tags" class="nv-card__tags">
+            <slot name="tags" />
+          </view>
+        </view>
+
+        <view class="nv-card__bottom">
+          <view class="nv-card__price-group">
+            <slot name="price">
+              <view v-if="hasPrice" class="nv-card__price">
+                <text class="nv-card__price-currency">{{ currency }}</text>
+                <text class="nv-card__price-integer">{{ priceParts.integer }}</text>
+                <text v-if="priceParts.decimal !== ''" class="nv-card__price-decimal">.{{ priceParts.decimal }}</text>
+              </view>
+            </slot>
+
+            <slot name="origin-price">
+              <text v-if="hasOriginPrice" class="nv-card__origin-price">{{ currency }}{{ originPrice }}</text>
+            </slot>
+          </view>
+
+          <slot name="num">
+            <text v-if="hasNum" class="nv-card__num">x{{ num }}</text>
+          </slot>
+
+          <slot name="bottom" />
+        </view>
+      </view>
+    </view>
+
+    <view v-if="$slots.footer" class="nv-card__footer">
+      <slot name="footer" />
+    </view>
+  </view>
+</template>
+
+<script setup lang="ts">
+import { computed, useSlots } from 'vue'
+import { isDef, mergeStyle, type Numeric, type StyleInput } from '../../common/utils/style'
+
+defineOptions({
+  name: 'NvCard',
+  externalClasses: ['custom-class']
+})
+
+const props = withDefaults(
+  defineProps<{
+    thumb?: string
+    title?: string
+    desc?: string
+    tag?: string
+    num?: Numeric
+    price?: Numeric
+    originPrice?: Numeric
+    currency?: string
+    centered?: boolean
+    customClass?: string
+    customStyle?: StyleInput
+  }>(),
+  {
+    thumb: '',
+    title: '',
+    desc: '',
+    tag: '',
+    num: '',
+    price: '',
+    originPrice: '',
+    currency: '¥',
+    centered: false,
+    customClass: '',
+    customStyle: ''
+  }
+)
+
+const emit = defineEmits<{
+  (e: 'click-thumb', event: unknown): void
+}>()
+
+const slots = useSlots()
+
+const hasThumb = computed(() => props.thumb !== '' || Boolean(slots.thumb))
+const hasPrice = computed(() => isDef(props.price) && String(props.price) !== '')
+const hasOriginPrice = computed(() => isDef(props.originPrice) && String(props.originPrice) !== '')
+const hasNum = computed(() => isDef(props.num) && String(props.num) !== '')
+
+const priceParts = computed(() => {
+  if (!hasPrice.value) {
+    return { integer: '', decimal: '' }
+  }
+  const str = String(props.price)
+  const parts = str.split('.')
+  return {
+    integer: parts[0] ?? '',
+    decimal: parts[1] ?? ''
+  }
+})
+
+const rootStyle = computed(() => mergeStyle(props.customStyle))
+
+const onClickThumb = (event: unknown) => {
+  emit('click-thumb', event)
+}
+</script>
+
+<style lang="scss">
+.nv-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  padding: 10px 16px;
+  background-color: var(--nv-background, #f7f8fa);
+  box-sizing: border-box;
+}
+
+.nv-card__header {
+  display: flex;
+  flex-direction: row;
+  align-items: flex-start;
+  width: 100%;
+}
+
+.nv-card__thumb {
+  position: relative;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  width: 88px;
+  height: 88px;
+  margin-right: 10px;
+  border-radius: var(--nv-radius-lg, 8px);
+  overflow: hidden;
+  flex-shrink: 0;
+  background-color: var(--nv-background-2, #ffffff);
+}
+
+.nv-card__img {
+  width: 88px;
+  height: 88px;
+}
+
+.nv-card__tag {
+  position: absolute;
+  top: 2px;
+  left: 0;
+  display: flex;
+  flex-direction: row;
+}
+
+.nv-card__content {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  min-width: 0;
+  min-height: 88px;
+}
+
+.nv-card__content--centered {
+  justify-content: center;
+}
+
+.nv-card__top {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+}
+
+.nv-card__title {
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 500;
+  color: var(--nv-text-color, #323233);
+}
+
+.nv-card__desc {
+  margin-top: 2px;
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--nv-text-color-2, #969799);
+}
+
+.nv-card__tags {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  margin-top: 4px;
+}
+
+.nv-card__bottom {
+  display: flex;
+  flex-direction: row;
+  align-items: flex-end;
+  justify-content: space-between;
+  margin-top: 6px;
+  width: 100%;
+}
+
+.nv-card__price-group {
+  display: flex;
+  flex-direction: row;
+  align-items: flex-end;
+  flex-wrap: wrap;
+}
+
+.nv-card__price {
+  display: flex;
+  flex-direction: row;
+  align-items: flex-end;
+}
+
+.nv-card__price-currency {
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 600;
+  color: var(--nv-text-color, #323233);
+}
+
+.nv-card__price-integer {
+  font-size: 16px;
+  line-height: 20px;
+  font-weight: 600;
+  color: var(--nv-text-color, #323233);
+}
+
+.nv-card__price-decimal {
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 600;
+  color: var(--nv-text-color, #323233);
+}
+
+.nv-card__origin-price {
+  margin-left: 6px;
+  font-size: 11px;
+  line-height: 16px;
+  color: var(--nv-text-color-2, #969799);
+  text-decoration-line: line-through;
+}
+
+.nv-card__num {
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--nv-text-color-2, #969799);
+}
+
+.nv-card__footer {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: flex-end;
+  margin-top: 8px;
+  width: 100%;
+}
+</style>

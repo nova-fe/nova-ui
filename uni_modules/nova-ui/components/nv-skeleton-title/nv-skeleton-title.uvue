@@ -1,0 +1,56 @@
+<template>
+  <view
+    class="nv-skeleton-title"
+    :class="[round ? 'nv-skeleton-title--round' : '', customClass]"
+    :style="rootStyle"
+  />
+</template>
+
+<script setup lang="ts">
+import { computed } from 'vue'
+import { addUnit, mergeStyle, type Numeric, type StyleInput } from '../../common/utils/style'
+
+defineOptions({
+  name: 'NvSkeletonTitle',
+  externalClasses: ['custom-class']
+})
+
+const props = withDefaults(
+  defineProps<{
+    titleWidth?: Numeric
+    round?: boolean
+    customClass?: string
+    customStyle?: StyleInput
+  }>(),
+  {
+    titleWidth: '40%',
+    round: false,
+    customClass: '',
+    customStyle: ''
+  }
+)
+
+const rootStyle = computed(() =>
+  mergeStyle(
+    {
+      width: addUnit(props.titleWidth) || '40%'
+    },
+    props.customStyle
+  )
+)
+</script>
+
+<style lang="scss">
+.nv-skeleton-title {
+  display: flex;
+  flex-direction: row;
+  height: 16px;
+  margin-bottom: 12px;
+  border-radius: 2px;
+  background-color: var(--nv-active-color, #f2f3f5);
+}
+
+.nv-skeleton-title--round {
+  border-radius: 999px;
+}
+</style>

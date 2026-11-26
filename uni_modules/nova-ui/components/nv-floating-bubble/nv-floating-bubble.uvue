@@ -1,0 +1,217 @@
+<template>
+  <view
+    class="nv-floating-bubble"
+    :class="[customClass]"
+    :style="bubbleStyle"
+    @touchstart="onTouchStart"
+    @touchmove.stop.prevent="onTouchMove"
+    @touchend="onTouchEnd"
+    @touchcancel="onTouchEnd"
+    @click="onClick"
+  >
+    <slot>
+      <nv-icon v-if="icon !== ''" :name="icon" :size="24" color="#ffffff" />
+    </slot>
+  </view>
+</template>
+
+<script setup lang="ts">
+import { computed, onMounted, ref, watch } from 'vue'
+import { useTouch } from '../../common/composables/useTouch'
+import { mergeStyle, type StyleInput } from '../../common/utils/style'
+
+export type NvFloatingBubbleAxis = 'x' | 'y' | 'xy' | 'lock'
+export type NvFloatingBubbleMagnetic = 'x' | 'y' | ''
+
+export interface NvFloatingBubbleOffset {
+  x: number
+  y: number
+}
+
+defineOptions({
+  name: 'NvFloatingBubble',
+  externalClasses: ['custom-class']
+})
+
+const props = withDefaults(
+  defineProps<{
+    axis?: NvFloatingBubbleAxis
+    magnetic?: NvFloatingBubbleMagnetic
+    icon?: string
+    gap?: number
+    offset?: NvFloatingBubbleOffset
+    zIndex?: number
+    customClass?: string
+    customStyle?: StyleInput
+  }>(),
+  {
+    axis: 'y',
+    magnetic: '',
+    icon: '',
+    gap: 24,
+    offset: undefined,
+    zIndex: 999,
+    customClass: '',
+    customStyle: ''
+  }
+)
+
+const emit = defineEmits<{
+  (e: 'update:offset', offset: NvFloatingBubbleOffset): void
+  (e: 'offset-change', offset: NvFloatingBubbleOffset): void
+  (e: 'click', event: unknown): void
+}>()
+
+const BUBBLE_SIZE = 48
+
+const touch = useTouch()
+const windowWidth = ref(375)
+const windowHeight = ref(667)
+const posX = ref(303)
+const posY = ref(595)
+const dragging = ref(false)
+
+let startPosX = 0
+let startPosY = 0
+let movedDuringTouch = false
+
+const bounds = computed(() => {
+  const minX = props.gap
+  const maxX = Math.max(minX, windowWidth.value - BUBBLE_SIZE - props.gap)
+  const minY = props.gap
+  const maxY = Math.max(minY, windowHeight.value - BUBBLE_SIZE - props.gap)
+  return { minX, maxX, minY, maxY }
+})
+
+const clamp = (val: number, min: number, max: number): number => {
+  return Math.min(max, Math.max(min, val))
+}
+
+const resolveWindowBounds = () => {
+  try {
+    const info = uni.getWindowInfo()
+    if (info) {
+      if (info.windowWidth > 0) windowWidth.value = info.windowWidth
+      if (info.windowHeight > 0) windowHeight.value = info.windowHeight
+    }
+  } catch {
+    windowWidth.value = 375
+    windowHeight.value = 667
+  }
+}
+
+const initPosition = () => {
+  const b = bounds.value
+  if (props.offset) {
+    posX.value = clamp(props.offset.x, b.minX, b.maxX)
+    posY.value = clamp(props.offset.y, b.minY, b.maxY)
+  } else {
+    posX.value = b.maxX
+    posY.value = b.maxY
+  }
+}
+
+const bubbleStyle = computed(() =>
+  mergeStyle(
+    {
+      zIndex: props.zIndex,
+      transform: `translate3d(${Math.round(posX.value)}px, ${Math.round(posY.value)}px, 0)`,
+      transition: dragging.value ? 'none' : 'transform 0.3s ease'
+    },
+    props.customStyle
+  )
+)
+
+const onTouchStart = (event: unknown) => {
+  movedDuringTouch = false
+  if (props.axis === 'lock') return
+  touch.start(event as Parameters<typeof touch.start>[0])
+  dragging.value = true
+  startPosX = posX.value
+  startPosY = posY.value
+}
+
+const onTouchMove = (event: unknown) => {
+  if (props.axis === 'lock' || !dragging.value) return
+  touch.move(event as Parameters<typeof touch.move>[0])
+  if (touch.offsetX.value > 3 || touch.offsetY.value > 3) {
+    movedDuringTouch = true
+  }
+  const b = bounds.value
+  if (props.axis === 'x' || props.axis === 'xy') {
+    posX.value = clamp(startPosX + touch.deltaX.value, b.minX, b.maxX)
+  }
+  if (props.axis === 'y' || props.axis === 'xy') {
+    posY.value = clamp(startPosY + touch.deltaY.value, b.minY, b.maxY)
+  }
+  emit('update:offset', {
+    x: Math.round(posX.value),
+    y: Math.round(posY.value)
+  })
+}
+
+const onTouchEnd = () => {
+  if (!dragging.value) return
+  dragging.value = false
+  const b = bounds.value
+  if (props.magnetic === 'x') {
+    const midX = (b.minX + b.maxX) / 2
+    posX.value = posX.value < midX ? b.minX : b.maxX
+  } else if (props.magnetic === 'y') {
+    const midY = (b.minY + b.maxY) / 2
+    posY.value = posY.value < midY ? b.minY : b.maxY
+  }
+
+  if (movedDuringTouch) {
+    const nextOffset: NvFloatingBubbleOffset = {
+      x: Math.round(posX.value),
+      y: Math.round(posY.value)
+    }
+    emit('update:offset', nextOffset)
+    emit('offset-change', nextOffset)
+  }
+}
+
+const onClick = (event: unknown) => {
+  if (movedDuringTouch) {
+    movedDuringTouch = false
+    return
+  }
+  emit('click', event)
+}
+
+watch(
+  () => props.offset,
+  (val) => {
+    if (!dragging.value && val) {
+      const b = bounds.value
+      posX.value = clamp(val.x, b.minX, b.maxX)
+      posY.value = clamp(val.y, b.minY, b.maxY)
+    }
+  },
+  { deep: true }
+)
+
+onMounted(() => {
+  resolveWindowBounds()
+  initPosition()
+})
+</script>
+
+<style lang="scss">
+.nv-floating-bubble {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 48px;
+  height: 48px;
+  border-radius: 999px;
+  background-color: var(--nv-primary-color, #1989fa);
+  box-shadow: 0 4px 12px rgba(25, 137, 250, 0.35);
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+}
+</style>

@@ -1,0 +1,178 @@
+<template>
+  <view
+    class="nv-switch"
+    :class="rootClasses"
+    :style="rootStyle"
+    @click="onClick"
+  >
+    <view class="nv-switch__node" :style="nodeStyle">
+      <nv-loading
+        v-if="loading"
+        :size="loadingSize"
+        :color="loadingColor"
+      />
+    </view>
+  </view>
+</template>
+
+<script setup lang="ts">
+import { computed } from 'vue'
+import { useTheme } from '../../common/theme/useTheme'
+import { mergeStyle, type Numeric, type StyleInput } from '../../common/utils/style'
+
+defineOptions({
+  name: 'NvSwitch',
+  externalClasses: ['custom-class']
+})
+
+const props = withDefaults(
+  defineProps<{
+    modelValue?: unknown
+    activeValue?: unknown
+    inactiveValue?: unknown
+    loading?: boolean
+    disabled?: boolean
+    size?: Numeric
+    activeColor?: string
+    inactiveColor?: string
+    customClass?: string
+    customStyle?: StyleInput
+  }>(),
+  {
+    modelValue: false,
+    activeValue: true,
+    inactiveValue: false,
+    loading: false,
+    disabled: false,
+    size: 26,
+    activeColor: '',
+    inactiveColor: '',
+    customClass: '',
+    customStyle: ''
+  }
+)
+
+const emit = defineEmits<{
+  (e: 'update:modelValue', value: unknown): void
+  (e: 'change', value: unknown): void
+}>()
+
+const theme = useTheme()
+
+const isChecked = computed(() => props.modelValue === props.activeValue)
+
+const parsedSize = computed(() => {
+  if (typeof props.size === 'number') {
+    return { num: props.size, unit: 'px' }
+  }
+  const match = String(props.size).trim().match(/^(\d+(?:\.\d+)?)([a-z%]*)$/i)
+  if (match) {
+    return { num: Number(match[1]), unit: match[2] || 'px' }
+  }
+  return { num: 26, unit: 'px' }
+})
+
+const trackMetrics = computed(() => {
+  const { num, unit } = parsedSize.value
+  const height = num
+  const padding = Math.max(2, Math.round(num * 0.08))
+  const width = Math.round(num * 1.92)
+  const node = Math.max(8, height - padding * 2)
+  const offset = width - node - padding * 2
+  return {
+    unit,
+    height,
+    width,
+    padding,
+    node,
+    offset
+  }
+})
+
+const rootClasses = computed(() => {
+  const list: string[] = []
+  if (isChecked.value) list.push('nv-switch--on')
+  if (props.disabled) list.push('nv-switch--disabled')
+  if (props.customClass) list.push(props.customClass)
+  return list
+})
+
+const rootStyle = computed(() => {
+  const m = trackMetrics.value
+  const bgColor = isChecked.value
+    ? props.activeColor || undefined
+    : props.inactiveColor || undefined
+
+  return mergeStyle(
+    {
+      width: `${m.width}${m.unit}`,
+      height: `${m.height}${m.unit}`,
+      padding: `${m.padding}${m.unit}`,
+      backgroundColor: bgColor
+    },
+    props.customStyle
+  )
+})
+
+const nodeStyle = computed(() => {
+  const m = trackMetrics.value
+  const translateX = isChecked.value ? `${m.offset}${m.unit}` : '0px'
+  return mergeStyle({
+    width: `${m.node}${m.unit}`,
+    height: `${m.node}${m.unit}`,
+    transform: `translateX(${translateX})`
+  })
+})
+
+const loadingSize = computed(() => Math.max(10, Math.round(trackMetrics.value.node * 0.55)))
+
+const loadingColor = computed(() => {
+  if (isChecked.value) {
+    return props.activeColor || theme.getToken('--nv-primary-color', '#1989fa')
+  }
+  return props.inactiveColor || '#c8c9cc'
+})
+
+const onClick = () => {
+  if (props.disabled || props.loading) {
+    return
+  }
+  const nextValue = isChecked.value ? props.inactiveValue : props.activeValue
+  emit('update:modelValue', nextValue)
+  emit('change', nextValue)
+}
+</script>
+
+<style lang="scss">
+.nv-switch {
+  position: relative;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  box-sizing: border-box;
+  border-radius: 999px;
+  background-color: rgba(120, 120, 128, 0.16);
+  transition-property: background-color;
+  transition-duration: 0.25s;
+}
+
+.nv-switch--on {
+  background-color: var(--nv-primary-color, #1989fa);
+}
+
+.nv-switch--disabled {
+  opacity: 0.5;
+}
+
+.nv-switch__node {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  background-color: #ffffff;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.15);
+  transition-property: transform;
+  transition-duration: 0.25s;
+}
+</style>

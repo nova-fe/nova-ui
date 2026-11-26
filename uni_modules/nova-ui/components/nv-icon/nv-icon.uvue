@@ -1,0 +1,1081 @@
+<template>
+  <view
+    class="nv-icon"
+    :class="[customClass]"
+    :style="wrapperStyle"
+    @click="onClick"
+  >
+    <image
+      v-if="isImage"
+      class="nv-icon__image"
+      :src="name"
+      :style="imageStyle"
+      mode="aspectFit"
+    />
+
+    <!-- Geometric crisp vector-style icons (zero SVG / zero ::before, 6-platform consistent) -->
+    <view v-else-if="geoKind !== ''" class="nv-icon__geo" :style="geoBoxStyle">
+      <!-- search -->
+      <template v-if="geoKind === 'search'">
+        <view class="nv-icon__part" :style="geoStyles.searchLens" />
+        <view class="nv-icon__part" :style="geoStyles.searchHandle" />
+      </template>
+
+      <!-- home-o / shop-o -->
+      <template v-else-if="geoKind === 'home-o'">
+        <view class="nv-icon__part" :style="geoStyles.homeRoof" />
+        <view class="nv-icon__part" :style="geoStyles.homeBody" />
+        <view class="nv-icon__part" :style="geoStyles.homeDoor" />
+      </template>
+
+      <!-- user-o / contact-o / manager-o -->
+      <template v-else-if="geoKind === 'user-o'">
+        <view class="nv-icon__part" :style="geoStyles.userHead" />
+        <view class="nv-icon__part" :style="geoStyles.userBody" />
+      </template>
+
+      <!-- friends-o -->
+      <template v-else-if="geoKind === 'friends-o'">
+        <view class="nv-icon__part" :style="geoStyles.friendsMainHead" />
+        <view class="nv-icon__part" :style="geoStyles.friendsMainBody" />
+        <view class="nv-icon__part" :style="geoStyles.friendsSubHead" />
+        <view class="nv-icon__part" :style="geoStyles.friendsSubBody" />
+      </template>
+
+      <!-- eye-o -->
+      <template v-else-if="geoKind === 'eye-o'">
+        <view class="nv-icon__part" :style="geoStyles.eyeOutline" />
+        <view class="nv-icon__part" :style="geoStyles.eyeIris" />
+        <view class="nv-icon__part" :style="geoStyles.eyePupil" />
+      </template>
+
+      <!-- closed-eye -->
+      <template v-else-if="geoKind === 'closed-eye'">
+        <view class="nv-icon__part" :style="geoStyles.eyeOutline" />
+        <view class="nv-icon__part" :style="geoStyles.eyeIris" />
+        <view class="nv-icon__part" :style="geoStyles.eyeSlash" />
+      </template>
+
+      <!-- setting-o -->
+      <template v-else-if="geoKind === 'setting-o'">
+        <view class="nv-icon__part" :style="geoStyles.gearRing" />
+        <view class="nv-icon__part" :style="geoStyles.gearCore" />
+        <view class="nv-icon__part" :style="geoStyles.gearTop" />
+        <view class="nv-icon__part" :style="geoStyles.gearBottom" />
+        <view class="nv-icon__part" :style="geoStyles.gearLeft" />
+        <view class="nv-icon__part" :style="geoStyles.gearRight" />
+        <view class="nv-icon__part" :style="geoStyles.gearTL" />
+        <view class="nv-icon__part" :style="geoStyles.gearTR" />
+        <view class="nv-icon__part" :style="geoStyles.gearBL" />
+        <view class="nv-icon__part" :style="geoStyles.gearBR" />
+      </template>
+
+      <!-- cart-o -->
+      <template v-else-if="geoKind === 'cart-o'">
+        <view class="nv-icon__part" :style="geoStyles.cartHandle" />
+        <view class="nv-icon__part" :style="geoStyles.cartBasket" />
+        <view class="nv-icon__part" :style="geoStyles.cartWheelL" />
+        <view class="nv-icon__part" :style="geoStyles.cartWheelR" />
+      </template>
+
+      <!-- chat-o -->
+      <template v-else-if="geoKind === 'chat-o'">
+        <view class="nv-icon__part" :style="geoStyles.chatBox" />
+        <view class="nv-icon__part" :style="geoStyles.chatTail" />
+        <view class="nv-icon__part" :style="geoStyles.chatDot1" />
+        <view class="nv-icon__part" :style="geoStyles.chatDot2" />
+        <view class="nv-icon__part" :style="geoStyles.chatDot3" />
+      </template>
+
+      <!-- bell-o -->
+      <template v-else-if="geoKind === 'bell-o'">
+        <view class="nv-icon__part" :style="geoStyles.bellTop" />
+        <view class="nv-icon__part" :style="geoStyles.bellDome" />
+        <view class="nv-icon__part" :style="geoStyles.bellRim" />
+        <view class="nv-icon__part" :style="geoStyles.bellClapper" />
+      </template>
+
+      <!-- location-o -->
+      <template v-else-if="geoKind === 'location-o'">
+        <view class="nv-icon__part" :style="geoStyles.locPin" />
+        <view class="nv-icon__part" :style="geoStyles.locDot" />
+      </template>
+
+      <!-- photo-o / photograph -->
+      <template v-else-if="geoKind === 'photo-o'">
+        <view class="nv-icon__part" :style="geoStyles.photoFrame" />
+        <view class="nv-icon__part" :style="geoStyles.photoSun" />
+        <view class="nv-icon__part" :style="geoStyles.photoHill" />
+      </template>
+
+      <!-- service-o -->
+      <template v-else-if="geoKind === 'service-o'">
+        <view class="nv-icon__part" :style="geoStyles.serviceArch" />
+        <view class="nv-icon__part" :style="geoStyles.serviceEarL" />
+        <view class="nv-icon__part" :style="geoStyles.serviceEarR" />
+      </template>
+
+      <!-- clear -->
+      <template v-else-if="geoKind === 'clear'">
+        <view class="nv-icon__part" :style="geoStyles.clearBg" />
+        <view class="nv-icon__part" :style="geoStyles.clearBar1" />
+        <view class="nv-icon__part" :style="geoStyles.clearBar2" />
+      </template>
+
+      <!-- plus -->
+      <template v-else-if="geoKind === 'plus'">
+        <view class="nv-icon__part" :style="geoStyles.barH" />
+        <view class="nv-icon__part" :style="geoStyles.barV" />
+      </template>
+
+      <!-- minus -->
+      <template v-else-if="geoKind === 'minus'">
+        <view class="nv-icon__part" :style="geoStyles.barH" />
+      </template>
+
+      <!-- cross / close -->
+      <template v-else-if="geoKind === 'cross'">
+        <view class="nv-icon__part" :style="geoStyles.cross1" />
+        <view class="nv-icon__part" :style="geoStyles.cross2" />
+      </template>
+
+      <!-- success / checked -->
+      <template v-else-if="geoKind === 'success'">
+        <view class="nv-icon__part" :style="geoStyles.checkMark" />
+      </template>
+
+      <!-- arrow / arrow-left / arrow-up / arrow-down -->
+      <template v-else-if="geoKind === 'arrow'">
+        <view class="nv-icon__part" :style="geoStyles.arrowChevron" />
+      </template>
+
+      <!-- coupon-o -->
+      <template v-else-if="geoKind === 'coupon-o'">
+        <view class="nv-icon__part" :style="geoStyles.couponBox" />
+        <view class="nv-icon__part" :style="geoStyles.couponSplit" />
+      </template>
+
+      <!-- bars / wap-nav -->
+      <template v-else-if="geoKind === 'bars'">
+        <view class="nv-icon__part" :style="geoStyles.bars1" />
+        <view class="nv-icon__part" :style="geoStyles.bars2" />
+        <view class="nv-icon__part" :style="geoStyles.bars3" />
+      </template>
+
+      <!-- ellipsis / more-o -->
+      <template v-else-if="geoKind === 'ellipsis'">
+        <view class="nv-icon__part" :style="geoStyles.dot1" />
+        <view class="nv-icon__part" :style="geoStyles.dot2" />
+        <view class="nv-icon__part" :style="geoStyles.dot3" />
+      </template>
+    </view>
+
+    <text
+      v-else
+      class="nv-icon__glyph"
+      :class="[classPrefix]"
+      :style="glyphStyle"
+    >{{ glyphChar }}</text>
+
+    <view v-if="dot" class="nv-icon__dot" />
+    <view v-else-if="hasBadge" class="nv-icon__badge">
+      <text class="nv-icon__badge-text">{{ badge }}</text>
+    </view>
+  </view>
+</template>
+
+<script setup lang="ts">
+import { computed } from 'vue'
+import { isImageIcon, resolveIconGlyph } from '../../common/icons/glyphs'
+import { useTheme } from '../../common/theme/useTheme'
+import { addUnit, isDef, mergeStyle, type Numeric, type StyleInput } from '../../common/utils/style'
+
+defineOptions({
+  name: 'NvIcon',
+  externalClasses: ['custom-class']
+})
+
+const props = withDefaults(
+  defineProps<{
+    name: string
+    dot?: boolean
+    badge?: Numeric
+    color?: string
+    size?: Numeric
+    classPrefix?: string
+    fontFamily?: string
+    customClass?: string
+    customStyle?: StyleInput
+  }>(),
+  {
+    dot: false,
+    badge: undefined,
+    color: '',
+    size: 16,
+    classPrefix: '',
+    fontFamily: '',
+    customClass: '',
+    customStyle: ''
+  }
+)
+
+const emit = defineEmits<{
+  (e: 'click', event: unknown): void
+}>()
+
+const isImage = computed(() => isImageIcon(props.name))
+const glyphChar = computed(() => resolveIconGlyph(props.name, props.fontFamily))
+const hasBadge = computed(() => isDef(props.badge) && String(props.badge) !== '')
+
+const numericSize = computed(() => {
+  const n = parseFloat(String(props.size))
+  return Number.isNaN(n) || n <= 0 ? 16 : n
+})
+
+const theme = useTheme()
+const resolvedSize = computed(() => addUnit(props.size) || '16px')
+const resolvedColor = computed(
+  () => props.color || theme.getToken('--nv-text-color', '#323233')
+)
+
+const GEO_MAP: Record<string, string> = {
+  search: 'search',
+  'home-o': 'home-o',
+  'shop-o': 'home-o',
+  'user-o': 'user-o',
+  'contact-o': 'user-o',
+  'manager-o': 'user-o',
+  'friends-o': 'friends-o',
+  'eye-o': 'eye-o',
+  'closed-eye': 'closed-eye',
+  'setting-o': 'setting-o',
+  'cart-o': 'cart-o',
+  'chat-o': 'chat-o',
+  'bell-o': 'bell-o',
+  'location-o': 'location-o',
+  'photo-o': 'photo-o',
+  photograph: 'photo-o',
+  'service-o': 'service-o',
+  clear: 'clear',
+  plus: 'plus',
+  minus: 'minus',
+  cross: 'cross',
+  close: 'cross',
+  success: 'success',
+  checked: 'success',
+  arrow: 'arrow',
+  'arrow-left': 'arrow',
+  'arrow-up': 'arrow',
+  'arrow-down': 'arrow',
+  'coupon-o': 'coupon-o',
+  bars: 'bars',
+  'wap-nav': 'bars',
+  ellipsis: 'ellipsis',
+  'more-o': 'ellipsis'
+}
+
+const geoKind = computed(() => {
+  if (props.fontFamily) return ''
+  return GEO_MAP[props.name] ?? ''
+})
+
+const px = (n: number) => `${Math.round(n * 10) / 10}px`
+
+const geoBoxStyle = computed(() =>
+  mergeStyle({
+    width: resolvedSize.value,
+    height: resolvedSize.value
+  })
+)
+
+const geoStyles = computed(() => {
+  const s = numericSize.value
+  const c = resolvedColor.value
+  const sw = Math.max(1.5, Math.min(2.6, Math.round(s * 0.095 * 10) / 10))
+  const swPx = px(sw)
+  const filledUser = props.name === 'manager-o'
+
+  let arrowRot = '45deg'
+  let arrowLeft = s * 0.22
+  let arrowTop = s * 0.28
+  if (props.name === 'arrow-left') {
+    arrowRot = '-135deg'
+    arrowLeft = s * 0.34
+    arrowTop = s * 0.28
+  } else if (props.name === 'arrow-up') {
+    arrowRot = '-45deg'
+    arrowLeft = s * 0.28
+    arrowTop = s * 0.36
+  } else if (props.name === 'arrow-down') {
+    arrowRot = '135deg'
+    arrowLeft = s * 0.28
+    arrowTop = s * 0.22
+  }
+
+  return {
+    // search
+    searchLens: mergeStyle({
+      width: px(s * 0.62),
+      height: px(s * 0.62),
+      top: px(s * 0.08),
+      left: px(s * 0.08),
+      borderWidth: swPx,
+      borderStyle: 'solid',
+      borderColor: c,
+      borderRadius: '999px'
+    }),
+    searchHandle: mergeStyle({
+      width: px(s * 0.34),
+      height: swPx,
+      top: px(s * 0.72),
+      left: px(s * 0.56),
+      backgroundColor: c,
+      borderRadius: '999px',
+      transform: 'rotate(45deg)'
+    }),
+
+    // home-o
+    homeRoof: mergeStyle({
+      width: px(s * 0.54),
+      height: px(s * 0.54),
+      top: px(s * 0.19),
+      left: px(s * 0.23),
+      borderTopWidth: swPx,
+      borderLeftWidth: swPx,
+      borderRightWidth: '0px',
+      borderBottomWidth: '0px',
+      borderStyle: 'solid',
+      borderColor: c,
+      borderTopLeftRadius: '2px',
+      transform: 'rotate(45deg)'
+    }),
+    homeBody: mergeStyle({
+      width: px(s * 0.64),
+      height: px(s * 0.46),
+      top: px(s * 0.44),
+      left: px(s * 0.18),
+      borderTopWidth: '0px',
+      borderLeftWidth: swPx,
+      borderRightWidth: swPx,
+      borderBottomWidth: swPx,
+      borderStyle: 'solid',
+      borderColor: c,
+      borderBottomLeftRadius: '2px',
+      borderBottomRightRadius: '2px'
+    }),
+    homeDoor: mergeStyle({
+      width: px(s * 0.24),
+      height: px(s * 0.26),
+      bottom: px(s * 0.1),
+      left: px(s * 0.38),
+      borderTopWidth: swPx,
+      borderLeftWidth: swPx,
+      borderRightWidth: swPx,
+      borderBottomWidth: '0px',
+      borderStyle: 'solid',
+      borderColor: c,
+      borderTopLeftRadius: '2px',
+      borderTopRightRadius: '2px'
+    }),
+
+    // user-o / contact-o / manager-o
+    userHead: mergeStyle({
+      width: px(s * 0.38),
+      height: px(s * 0.38),
+      top: px(s * 0.1),
+      left: px(s * 0.31),
+      borderWidth: swPx,
+      borderStyle: 'solid',
+      borderColor: c,
+      backgroundColor: filledUser ? c : 'transparent',
+      borderRadius: '999px'
+    }),
+    userBody: mergeStyle({
+      width: px(s * 0.74),
+      height: px(s * 0.34),
+      bottom: px(s * 0.1),
+      left: px(s * 0.13),
+      borderWidth: swPx,
+      borderStyle: 'solid',
+      borderColor: c,
+      backgroundColor: filledUser ? c : 'transparent',
+      borderTopLeftRadius: '999px',
+      borderTopRightRadius: '999px',
+      borderBottomLeftRadius: '3px',
+      borderBottomRightRadius: '3px'
+    }),
+
+    // friends-o
+    friendsMainHead: mergeStyle({
+      width: px(s * 0.34),
+      height: px(s * 0.34),
+      top: px(s * 0.12),
+      left: px(s * 0.17),
+      borderWidth: swPx,
+      borderStyle: 'solid',
+      borderColor: c,
+      borderRadius: '999px'
+    }),
+    friendsMainBody: mergeStyle({
+      width: px(s * 0.56),
+      height: px(s * 0.32),
+      bottom: px(s * 0.1),
+      left: px(s * 0.06),
+      borderWidth: swPx,
+      borderStyle: 'solid',
+      borderColor: c,
+      borderTopLeftRadius: '999px',
+      borderTopRightRadius: '999px',
+      borderBottomLeftRadius: '3px',
+      borderBottomRightRadius: '3px'
+    }),
+    friendsSubHead: mergeStyle({
+      width: px(s * 0.26),
+      height: px(s * 0.26),
+      top: px(s * 0.2),
+      right: px(s * 0.12),
+      borderWidth: swPx,
+      borderStyle: 'solid',
+      borderColor: c,
+      borderRadius: '999px'
+    }),
+    friendsSubBody: mergeStyle({
+      width: px(s * 0.28),
+      height: px(s * 0.24),
+      bottom: px(s * 0.1),
+      right: px(s * 0.05),
+      borderTopWidth: swPx,
+      borderLeftWidth: '0px',
+      borderRightWidth: swPx,
+      borderBottomWidth: swPx,
+      borderStyle: 'solid',
+      borderColor: c,
+      borderTopRightRadius: '999px',
+      borderBottomRightRadius: '3px'
+    }),
+
+    // eye-o & closed-eye
+    eyeOutline: mergeStyle({
+      width: px(s * 0.88),
+      height: px(s * 0.52),
+      top: px(s * 0.24),
+      left: px(s * 0.06),
+      borderWidth: swPx,
+      borderStyle: 'solid',
+      borderColor: c,
+      borderRadius: '999px'
+    }),
+    eyeIris: mergeStyle({
+      width: px(s * 0.3),
+      height: px(s * 0.3),
+      top: px(s * 0.35),
+      left: px(s * 0.35),
+      borderWidth: swPx,
+      borderStyle: 'solid',
+      borderColor: c,
+      borderRadius: '999px'
+    }),
+    eyePupil: mergeStyle({
+      width: px(Math.max(2, s * 0.11)),
+      height: px(Math.max(2, s * 0.11)),
+      top: px(s * 0.445),
+      left: px(s * 0.445),
+      backgroundColor: c,
+      borderRadius: '999px'
+    }),
+    eyeSlash: mergeStyle({
+      width: px(s * 0.92),
+      height: swPx,
+      top: px((s - sw) / 2),
+      left: px(s * 0.04),
+      backgroundColor: c,
+      borderRadius: '999px',
+      transform: 'rotate(-35deg)'
+    }),
+
+    // setting-o
+    gearRing: mergeStyle({
+      width: px(s * 0.62),
+      height: px(s * 0.62),
+      top: px(s * 0.19),
+      left: px(s * 0.19),
+      borderWidth: swPx,
+      borderStyle: 'solid',
+      borderColor: c,
+      borderRadius: '999px'
+    }),
+    gearCore: mergeStyle({
+      width: px(s * 0.22),
+      height: px(s * 0.22),
+      top: px(s * 0.39),
+      left: px(s * 0.39),
+      borderWidth: swPx,
+      borderStyle: 'solid',
+      borderColor: c,
+      borderRadius: '999px'
+    }),
+    gearTop: mergeStyle({
+      width: px(sw * 1.25),
+      height: px(s * 0.14),
+      top: px(s * 0.06),
+      left: px((s - sw * 1.25) / 2),
+      backgroundColor: c,
+      borderRadius: '1px'
+    }),
+    gearBottom: mergeStyle({
+      width: px(sw * 1.25),
+      height: px(s * 0.14),
+      bottom: px(s * 0.06),
+      left: px((s - sw * 1.25) / 2),
+      backgroundColor: c,
+      borderRadius: '1px'
+    }),
+    gearLeft: mergeStyle({
+      width: px(s * 0.14),
+      height: px(sw * 1.25),
+      top: px((s - sw * 1.25) / 2),
+      left: px(s * 0.06),
+      backgroundColor: c,
+      borderRadius: '1px'
+    }),
+    gearRight: mergeStyle({
+      width: px(s * 0.14),
+      height: px(sw * 1.25),
+      top: px((s - sw * 1.25) / 2),
+      right: px(s * 0.06),
+      backgroundColor: c,
+      borderRadius: '1px'
+    }),
+    gearTL: mergeStyle({
+      width: px(sw * 1.2),
+      height: px(s * 0.13),
+      top: px(s * 0.15),
+      left: px(s * 0.17),
+      backgroundColor: c,
+      borderRadius: '1px',
+      transform: 'rotate(-45deg)'
+    }),
+    gearTR: mergeStyle({
+      width: px(sw * 1.2),
+      height: px(s * 0.13),
+      top: px(s * 0.15),
+      right: px(s * 0.17),
+      backgroundColor: c,
+      borderRadius: '1px',
+      transform: 'rotate(45deg)'
+    }),
+    gearBL: mergeStyle({
+      width: px(sw * 1.2),
+      height: px(s * 0.13),
+      bottom: px(s * 0.15),
+      left: px(s * 0.17),
+      backgroundColor: c,
+      borderRadius: '1px',
+      transform: 'rotate(45deg)'
+    }),
+    gearBR: mergeStyle({
+      width: px(sw * 1.2),
+      height: px(s * 0.13),
+      bottom: px(s * 0.15),
+      right: px(s * 0.17),
+      backgroundColor: c,
+      borderRadius: '1px',
+      transform: 'rotate(-45deg)'
+    }),
+
+    // cart-o
+    cartHandle: mergeStyle({
+      width: px(s * 0.2),
+      height: swPx,
+      top: px(s * 0.18),
+      left: px(s * 0.08),
+      backgroundColor: c,
+      borderRadius: '999px'
+    }),
+    cartBasket: mergeStyle({
+      width: px(s * 0.64),
+      height: px(s * 0.42),
+      top: px(s * 0.22),
+      left: px(s * 0.22),
+      borderWidth: swPx,
+      borderStyle: 'solid',
+      borderColor: c,
+      borderRadius: '3px'
+    }),
+    cartWheelL: mergeStyle({
+      width: px(s * 0.16),
+      height: px(s * 0.16),
+      bottom: px(s * 0.1),
+      left: px(s * 0.28),
+      borderWidth: swPx,
+      borderStyle: 'solid',
+      borderColor: c,
+      borderRadius: '999px'
+    }),
+    cartWheelR: mergeStyle({
+      width: px(s * 0.16),
+      height: px(s * 0.16),
+      bottom: px(s * 0.1),
+      right: px(s * 0.18),
+      borderWidth: swPx,
+      borderStyle: 'solid',
+      borderColor: c,
+      borderRadius: '999px'
+    }),
+
+    // chat-o
+    chatBox: mergeStyle({
+      width: px(s * 0.8),
+      height: px(s * 0.62),
+      top: px(s * 0.14),
+      left: px(s * 0.1),
+      borderWidth: swPx,
+      borderStyle: 'solid',
+      borderColor: c,
+      borderRadius: px(Math.max(3, s * 0.16))
+    }),
+    chatTail: mergeStyle({
+      width: px(s * 0.18),
+      height: px(s * 0.18),
+      bottom: px(s * 0.14),
+      left: px(s * 0.22),
+      borderTopWidth: '0px',
+      borderRightWidth: '0px',
+      borderLeftWidth: swPx,
+      borderBottomWidth: swPx,
+      borderStyle: 'solid',
+      borderColor: c,
+      transform: 'rotate(-20deg)'
+    }),
+    chatDot1: mergeStyle({
+      width: px(Math.max(2, s * 0.09)),
+      height: px(Math.max(2, s * 0.09)),
+      top: px(s * 0.41),
+      left: px(s * 0.28),
+      backgroundColor: c,
+      borderRadius: '999px'
+    }),
+    chatDot2: mergeStyle({
+      width: px(Math.max(2, s * 0.09)),
+      height: px(Math.max(2, s * 0.09)),
+      top: px(s * 0.41),
+      left: px(s * 0.46),
+      backgroundColor: c,
+      borderRadius: '999px'
+    }),
+    chatDot3: mergeStyle({
+      width: px(Math.max(2, s * 0.09)),
+      height: px(Math.max(2, s * 0.09)),
+      top: px(s * 0.41),
+      left: px(s * 0.64),
+      backgroundColor: c,
+      borderRadius: '999px'
+    }),
+
+    // bell-o
+    bellTop: mergeStyle({
+      width: px(Math.max(2, s * 0.12)),
+      height: px(Math.max(2, s * 0.12)),
+      top: px(s * 0.08),
+      left: px(s * 0.44),
+      backgroundColor: c,
+      borderRadius: '999px'
+    }),
+    bellDome: mergeStyle({
+      width: px(s * 0.58),
+      height: px(s * 0.56),
+      top: px(s * 0.16),
+      left: px(s * 0.21),
+      borderTopWidth: swPx,
+      borderLeftWidth: swPx,
+      borderRightWidth: swPx,
+      borderBottomWidth: '0px',
+      borderStyle: 'solid',
+      borderColor: c,
+      borderTopLeftRadius: '999px',
+      borderTopRightRadius: '999px'
+    }),
+    bellRim: mergeStyle({
+      width: px(s * 0.78),
+      height: swPx,
+      top: px(s * 0.72),
+      left: px(s * 0.11),
+      backgroundColor: c,
+      borderRadius: '999px'
+    }),
+    bellClapper: mergeStyle({
+      width: px(s * 0.2),
+      height: px(s * 0.12),
+      bottom: px(s * 0.08),
+      left: px(s * 0.4),
+      borderTopWidth: '0px',
+      borderLeftWidth: swPx,
+      borderRightWidth: swPx,
+      borderBottomWidth: swPx,
+      borderStyle: 'solid',
+      borderColor: c,
+      borderBottomLeftRadius: '999px',
+      borderBottomRightRadius: '999px'
+    }),
+
+    // location-o
+    locPin: mergeStyle({
+      width: px(s * 0.62),
+      height: px(s * 0.62),
+      top: px(s * 0.1),
+      left: px(s * 0.19),
+      borderWidth: swPx,
+      borderStyle: 'solid',
+      borderColor: c,
+      borderTopLeftRadius: '999px',
+      borderTopRightRadius: '999px',
+      borderBottomRightRadius: '999px',
+      borderBottomLeftRadius: '2px',
+      transform: 'rotate(-45deg)'
+    }),
+    locDot: mergeStyle({
+      width: px(s * 0.2),
+      height: px(s * 0.2),
+      top: px(s * 0.29),
+      left: px(s * 0.4),
+      borderWidth: swPx,
+      borderStyle: 'solid',
+      borderColor: c,
+      borderRadius: '999px'
+    }),
+
+    // photo-o
+    photoFrame: mergeStyle({
+      width: px(s * 0.8),
+      height: px(s * 0.68),
+      top: px(s * 0.16),
+      left: px(s * 0.1),
+      borderWidth: swPx,
+      borderStyle: 'solid',
+      borderColor: c,
+      borderRadius: '3px'
+    }),
+    photoSun: mergeStyle({
+      width: px(Math.max(2.5, s * 0.14)),
+      height: px(Math.max(2.5, s * 0.14)),
+      top: px(s * 0.3),
+      left: px(s * 0.25),
+      backgroundColor: c,
+      borderRadius: '999px'
+    }),
+    photoHill: mergeStyle({
+      width: px(s * 0.36),
+      height: px(s * 0.36),
+      bottom: px(s * 0.12),
+      right: px(s * 0.2),
+      borderTopWidth: swPx,
+      borderLeftWidth: swPx,
+      borderRightWidth: '0px',
+      borderBottomWidth: '0px',
+      borderStyle: 'solid',
+      borderColor: c,
+      transform: 'rotate(45deg)'
+    }),
+
+    // service-o
+    serviceArch: mergeStyle({
+      width: px(s * 0.66),
+      height: px(s * 0.56),
+      top: px(s * 0.14),
+      left: px(s * 0.17),
+      borderTopWidth: swPx,
+      borderLeftWidth: swPx,
+      borderRightWidth: swPx,
+      borderBottomWidth: '0px',
+      borderStyle: 'solid',
+      borderColor: c,
+      borderTopLeftRadius: '999px',
+      borderTopRightRadius: '999px'
+    }),
+    serviceEarL: mergeStyle({
+      width: px(s * 0.2),
+      height: px(s * 0.32),
+      bottom: px(s * 0.14),
+      left: px(s * 0.1),
+      borderWidth: swPx,
+      borderStyle: 'solid',
+      borderColor: c,
+      borderRadius: '999px'
+    }),
+    serviceEarR: mergeStyle({
+      width: px(s * 0.2),
+      height: px(s * 0.32),
+      bottom: px(s * 0.14),
+      right: px(s * 0.1),
+      borderWidth: swPx,
+      borderStyle: 'solid',
+      borderColor: c,
+      borderRadius: '999px'
+    }),
+
+    // clear
+    clearBg: mergeStyle({
+      width: px(s * 0.88),
+      height: px(s * 0.88),
+      top: px(s * 0.06),
+      left: px(s * 0.06),
+      backgroundColor: c,
+      borderRadius: '999px'
+    }),
+    clearBar1: mergeStyle({
+      width: px(s * 0.44),
+      height: px(Math.max(1.4, sw * 0.9)),
+      top: px((s - Math.max(1.4, sw * 0.9)) / 2),
+      left: px(s * 0.28),
+      backgroundColor: '#ffffff',
+      borderRadius: '999px',
+      transform: 'rotate(45deg)'
+    }),
+    clearBar2: mergeStyle({
+      width: px(s * 0.44),
+      height: px(Math.max(1.4, sw * 0.9)),
+      top: px((s - Math.max(1.4, sw * 0.9)) / 2),
+      left: px(s * 0.28),
+      backgroundColor: '#ffffff',
+      borderRadius: '999px',
+      transform: 'rotate(-45deg)'
+    }),
+
+    // plus / minus
+    barH: mergeStyle({
+      width: px(s * 0.68),
+      height: swPx,
+      top: px((s - sw) / 2),
+      left: px(s * 0.16),
+      backgroundColor: c,
+      borderRadius: '999px'
+    }),
+    barV: mergeStyle({
+      width: swPx,
+      height: px(s * 0.68),
+      top: px(s * 0.16),
+      left: px((s - sw) / 2),
+      backgroundColor: c,
+      borderRadius: '999px'
+    }),
+
+    // cross / close
+    cross1: mergeStyle({
+      width: px(s * 0.72),
+      height: swPx,
+      top: px((s - sw) / 2),
+      left: px(s * 0.14),
+      backgroundColor: c,
+      borderRadius: '999px',
+      transform: 'rotate(45deg)'
+    }),
+    cross2: mergeStyle({
+      width: px(s * 0.72),
+      height: swPx,
+      top: px((s - sw) / 2),
+      left: px(s * 0.14),
+      backgroundColor: c,
+      borderRadius: '999px',
+      transform: 'rotate(-45deg)'
+    }),
+
+    // success / checked
+    checkMark: mergeStyle({
+      width: px(s * 0.34),
+      height: px(s * 0.62),
+      top: px(s * 0.12),
+      left: px(s * 0.34),
+      borderTopWidth: '0px',
+      borderLeftWidth: '0px',
+      borderRightWidth: swPx,
+      borderBottomWidth: swPx,
+      borderStyle: 'solid',
+      borderColor: c,
+      transform: 'rotate(42deg)'
+    }),
+
+    // arrow chevron
+    arrowChevron: mergeStyle({
+      width: px(s * 0.44),
+      height: px(s * 0.44),
+      top: px(arrowTop),
+      left: px(arrowLeft),
+      borderTopWidth: swPx,
+      borderRightWidth: swPx,
+      borderBottomWidth: '0px',
+      borderLeftWidth: '0px',
+      borderStyle: 'solid',
+      borderColor: c,
+      transform: `rotate(${arrowRot})`
+    }),
+
+    // coupon-o
+    couponBox: mergeStyle({
+      width: px(s * 0.84),
+      height: px(s * 0.6),
+      top: px(s * 0.2),
+      left: px(s * 0.08),
+      borderWidth: swPx,
+      borderStyle: 'solid',
+      borderColor: c,
+      borderRadius: '3px'
+    }),
+    couponSplit: mergeStyle({
+      width: swPx,
+      height: px(s * 0.44),
+      top: px(s * 0.28),
+      left: px(s * 0.34),
+      backgroundColor: c
+    }),
+
+    // bars / wap-nav
+    bars1: mergeStyle({
+      width: px(s * 0.76),
+      height: swPx,
+      top: px(s * 0.22),
+      left: px(s * 0.12),
+      backgroundColor: c,
+      borderRadius: '999px'
+    }),
+    bars2: mergeStyle({
+      width: px(s * 0.76),
+      height: swPx,
+      top: px((s - sw) / 2),
+      left: px(s * 0.12),
+      backgroundColor: c,
+      borderRadius: '999px'
+    }),
+    bars3: mergeStyle({
+      width: px(s * 0.76),
+      height: swPx,
+      bottom: px(s * 0.22),
+      left: px(s * 0.12),
+      backgroundColor: c,
+      borderRadius: '999px'
+    }),
+
+    // ellipsis
+    dot1: mergeStyle({
+      width: px(Math.max(2.5, s * 0.16)),
+      height: px(Math.max(2.5, s * 0.16)),
+      top: px(s * 0.42),
+      left: px(s * 0.12),
+      backgroundColor: c,
+      borderRadius: '999px'
+    }),
+    dot2: mergeStyle({
+      width: px(Math.max(2.5, s * 0.16)),
+      height: px(Math.max(2.5, s * 0.16)),
+      top: px(s * 0.42),
+      left: px(s * 0.42),
+      backgroundColor: c,
+      borderRadius: '999px'
+    }),
+    dot3: mergeStyle({
+      width: px(Math.max(2.5, s * 0.16)),
+      height: px(Math.max(2.5, s * 0.16)),
+      top: px(s * 0.42),
+      right: px(s * 0.12),
+      backgroundColor: c,
+      borderRadius: '999px'
+    })
+  }
+})
+
+const wrapperStyle = computed(() =>
+  mergeStyle(
+    {
+      width: resolvedSize.value,
+      height: resolvedSize.value
+    },
+    props.customStyle
+  )
+)
+
+const imageStyle = computed(() =>
+  mergeStyle({
+    width: resolvedSize.value,
+    height: resolvedSize.value
+  })
+)
+
+const glyphStyle = computed(() =>
+  mergeStyle({
+    fontSize: resolvedSize.value,
+    lineHeight: resolvedSize.value,
+    color: props.color || undefined,
+    fontFamily: props.fontFamily || undefined
+  })
+)
+
+const onClick = (event: unknown) => {
+  emit('click', event)
+}
+</script>
+
+<style lang="scss">
+.nv-icon {
+  position: relative;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  overflow: visible;
+}
+
+.nv-icon__image {
+  display: flex;
+}
+
+.nv-icon__geo {
+  position: relative;
+  display: flex;
+  flex-shrink: 0;
+  overflow: visible;
+}
+
+.nv-icon__part {
+  position: absolute;
+  box-sizing: border-box;
+}
+
+.nv-icon__glyph {
+  color: var(--nv-text-color, #323233);
+  font-size: 16px;
+  line-height: 16px;
+  text-align: center;
+}
+
+.nv-icon__dot {
+  position: absolute;
+  top: -3px;
+  right: -3px;
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background-color: var(--nv-danger-color, #ee0a24);
+}
+
+.nv-icon__badge {
+  position: absolute;
+  top: -6px;
+  right: -8px;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background-color: var(--nv-danger-color, #ee0a24);
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+}
+
+.nv-icon__badge-text {
+  font-size: 10px;
+  line-height: 14px;
+  color: #ffffff;
+  font-weight: 500;
+}
+</style>

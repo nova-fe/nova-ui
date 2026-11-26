@@ -1,0 +1,250 @@
+<template>
+  <view class="nv-nav-bar-wrap">
+    <view v-if="fixed && placeholder" class="nv-nav-bar__placeholder" :style="placeholderStyle" />
+    <view
+      class="nv-nav-bar"
+      :class="[
+        fixed ? 'nv-nav-bar--fixed' : '',
+        border ? 'nv-nav-bar--border' : '',
+        customClass
+      ]"
+      :style="rootStyle"
+    >
+      <view v-if="topInset > 0" class="nv-nav-bar__safe-top" :style="safeTopStyle" />
+
+      <view class="nv-nav-bar__content">
+        <view
+          v-if="hasLeft"
+          class="nv-nav-bar__left"
+          hover-class="nv-nav-bar__side--active"
+          :hover-stay-time="80"
+          @click="onClickLeft"
+        >
+          <slot name="left">
+            <nv-icon
+              v-if="leftArrow"
+              name="arrow-left"
+              :size="18"
+              color="#1989fa"
+              custom-class="nv-nav-bar__arrow"
+            />
+            <text v-if="leftText !== ''" class="nv-nav-bar__text">{{ leftText }}</text>
+          </slot>
+        </view>
+
+        <view class="nv-nav-bar__title">
+          <slot name="title">
+            <text class="nv-nav-bar__title-text" :max-lines="1">{{ title }}</text>
+          </slot>
+        </view>
+
+        <view
+          v-if="hasRight"
+          class="nv-nav-bar__right"
+          hover-class="nv-nav-bar__side--active"
+          :hover-stay-time="80"
+          @click="onClickRight"
+        >
+          <slot name="right">
+            <text v-if="rightText !== ''" class="nv-nav-bar__text">{{ rightText }}</text>
+          </slot>
+        </view>
+      </view>
+    </view>
+  </view>
+</template>
+
+<script setup lang="ts">
+import { computed, useSlots } from 'vue'
+import { useSafeArea } from '../../common/composables/useSafeArea'
+import { mergeStyle, type Numeric, type StyleInput } from '../../common/utils/style'
+
+defineOptions({
+  name: 'NvNavBar',
+  externalClasses: ['custom-class']
+})
+
+const props = withDefaults(
+  defineProps<{
+    title?: string
+    leftText?: string
+    rightText?: string
+    leftArrow?: boolean
+    border?: boolean
+    fixed?: boolean
+    placeholder?: boolean
+    zIndex?: Numeric
+    safeAreaInsetTop?: boolean
+    customClass?: string
+    customStyle?: StyleInput
+  }>(),
+  {
+    title: '',
+    leftText: '',
+    rightText: '',
+    leftArrow: false,
+    border: true,
+    fixed: false,
+    placeholder: false,
+    zIndex: 100,
+    safeAreaInsetTop: false,
+    customClass: '',
+    customStyle: ''
+  }
+)
+
+const emit = defineEmits<{
+  (e: 'click-left', event: unknown): void
+  (e: 'click-right', event: unknown): void
+}>()
+
+const slots = useSlots()
+const safeArea = useSafeArea()
+
+const hasLeft = computed(() => props.leftArrow || props.leftText !== '' || Boolean(slots.left))
+const hasRight = computed(() => props.rightText !== '' || Boolean(slots.right))
+
+const topInset = computed(() => {
+  if (!props.safeAreaInsetTop) return 0
+  return Math.max(safeArea.value.top, safeArea.value.statusBarHeight)
+})
+
+const rootStyle = computed(() =>
+  mergeStyle(
+    {
+      zIndex: props.fixed ? props.zIndex : undefined
+    },
+    props.customStyle
+  )
+)
+
+const safeTopStyle = computed(() =>
+  mergeStyle({
+    height: `${topInset.value}px`
+  })
+)
+
+const placeholderStyle = computed(() =>
+  mergeStyle({
+    height: `${46 + topInset.value}px`
+  })
+)
+
+const onClickLeft = (event: unknown) => {
+  emit('click-left', event)
+}
+
+const onClickRight = (event: unknown) => {
+  emit('click-right', event)
+}
+</script>
+
+<style lang="scss">
+.nv-nav-bar-wrap {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+}
+
+.nv-nav-bar__placeholder {
+  display: flex;
+  flex-direction: row;
+  width: 100%;
+  height: 46px;
+}
+
+.nv-nav-bar {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  background-color: var(--nv-background-2, #ffffff);
+}
+
+.nv-nav-bar--fixed {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+}
+
+.nv-nav-bar--border {
+  border-bottom-width: 0.5px;
+  border-bottom-style: solid;
+  border-bottom-color: var(--nv-border-color, #ebedf0);
+}
+
+.nv-nav-bar__safe-top {
+  display: flex;
+  flex-direction: row;
+  width: 100%;
+}
+
+.nv-nav-bar__content {
+  position: relative;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 46px;
+}
+
+.nv-nav-bar__left {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  padding: 0 16px;
+  z-index: 2;
+}
+
+.nv-nav-bar__right {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  right: 0;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  padding: 0 16px;
+  z-index: 2;
+}
+
+.nv-nav-bar__side--active {
+  opacity: 0.7;
+}
+
+.nv-nav-bar__arrow {
+  margin-right: 4px;
+}
+
+.nv-nav-bar__text {
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--nv-primary-color, #1989fa);
+}
+
+.nv-nav-bar__title {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  padding: 0 88px;
+  box-sizing: border-box;
+  width: 100%;
+}
+
+.nv-nav-bar__title-text {
+  font-size: 16px;
+  line-height: 22px;
+  font-weight: 500;
+  color: var(--nv-text-color, #323233);
+  text-align: center;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+</style>

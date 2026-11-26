@@ -1,0 +1,250 @@
+<template>
+  <view class="nv-dropdown-menu" :class="[customClass]" :style="rootStyle">
+    <view :id="barId" class="nv-dropdown-menu__bar" :class="[opened ? 'nv-dropdown-menu__bar--opened' : '']">
+      <view
+        v-for="(item, index) in barItems"
+        :key="item.id"
+        class="nv-dropdown-menu__item"
+        :class="[item.disabled ? 'nv-dropdown-menu__item--disabled' : '']"
+        @click="onClickTitle(index)"
+      >
+        <view class="nv-dropdown-menu__title" :class="[item.titleClass]">
+          <text
+            class="nv-dropdown-menu__title-text"
+            :class="[
+              item.showPopup ? 'nv-dropdown-menu__title-text--active' : '',
+              item.disabled ? 'nv-dropdown-menu__title-text--disabled' : ''
+            ]"
+            :style="getTitleStyle(item.showPopup, item.disabled)"
+            :max-lines="1"
+          >{{ item.title }}</text>
+          <nv-icon
+            :name="getArrowIcon(item.showPopup)"
+            :size="12"
+            :color="getArrowColor(item.showPopup, item.disabled)"
+            custom-class="nv-dropdown-menu__arrow"
+          />
+        </view>
+      </view>
+    </view>
+    <slot />
+  </view>
+</template>
+
+<script setup lang="ts">
+import { computed, getCurrentInstance, reactive, watchEffect } from 'vue'
+import { useId } from '../../common/composables/useId'
+import { useRect, type NvRect } from '../../common/composables/useRect'
+import { useChildren } from '../../common/composables/useRelation'
+import { mergeStyle, type StyleInput } from '../../common/utils/style'
+import {
+  DROPDOWN_MENU_KEY,
+  type NvDropdownDirection,
+  type NvDropdownItemExposed,
+  type NvDropdownMenuState
+} from './context'
+
+defineOptions({
+  name: 'NvDropdownMenu',
+  externalClasses: ['custom-class']
+})
+
+const props = withDefaults(
+  defineProps<{
+    activeColor?: string
+    direction?: NvDropdownDirection
+    zIndex?: number
+    duration?: number
+    overlay?: boolean
+    closeOnClickOverlay?: boolean
+    customClass?: string
+    customStyle?: StyleInput
+  }>(),
+  {
+    activeColor: '#1989fa',
+    direction: 'down',
+    zIndex: 10,
+    duration: 200,
+    overlay: true,
+    closeOnClickOverlay: true,
+    customClass: '',
+    customStyle: ''
+  }
+)
+
+const instance = getCurrentInstance()
+const barId = useId('nv-dd-bar')
+
+const closeOthers = (keepUid?: number) => {
+  children.forEach((child) => {
+    if (keepUid === undefined || child.exposed.uid !== keepUid) {
+      child.exposed.close()
+    }
+  })
+}
+
+const menuState = reactive<NvDropdownMenuState>({
+  activeColor: props.activeColor,
+  direction: props.direction,
+  zIndex: props.zIndex,
+  duration: props.duration,
+  overlay: props.overlay,
+  closeOnClickOverlay: props.closeOnClickOverlay,
+  barTop: 0,
+  barBottom: 0,
+  onItemOpen: (itemId: number) => {
+    closeOthers(itemId)
+  }
+})
+
+const measureBar = async () => {
+  const rect = (await useRect(`#${barId}`, false, instance?.proxy)) as NvRect
+  if (rect && rect.height > 0) {
+    menuState.barTop = Math.round(rect.top)
+    menuState.barBottom = Math.round(rect.bottom)
+  }
+}
+
+watchEffect(() => {
+  menuState.activeColor = props.activeColor
+  menuState.direction = props.direction
+  menuState.zIndex = props.zIndex
+  menuState.duration = props.duration
+  menuState.overlay = props.overlay
+  menuState.closeOnClickOverlay = props.closeOnClickOverlay
+})
+
+const { children } = useChildren<NvDropdownMenuState, NvDropdownItemExposed>(
+  DROPDOWN_MENU_KEY,
+  menuState
+)
+
+const barItems = computed(() =>
+  children.map((child) => ({
+    id: child.id,
+    title: child.exposed.getDisplayTitle(),
+    disabled: child.exposed.getDisabled(),
+    titleClass: child.exposed.getTitleClass(),
+    showPopup: child.exposed.getShowPopup()
+  }))
+)
+
+const opened = computed(() => children.some((child) => child.exposed.getShowPopup()))
+
+const rootStyle = computed(() =>
+  mergeStyle(
+    {
+      zIndex: opened.value ? props.zIndex + 2 : undefined
+    },
+    props.customStyle
+  )
+)
+
+const getTitleStyle = (isActive: boolean, isDisabled: boolean) => {
+  if (isDisabled) return ''
+  return mergeStyle({
+    color: isActive ? props.activeColor : undefined
+  })
+}
+
+const getArrowIcon = (isActive: boolean) => {
+  if (props.direction === 'up') {
+    return isActive ? 'arrow-down' : 'arrow-up'
+  }
+  return isActive ? 'arrow-up' : 'arrow-down'
+}
+
+const getArrowColor = (isActive: boolean, isDisabled: boolean) => {
+  if (isDisabled) return '#c8c9cc'
+  if (isActive) return props.activeColor
+  return '#969799'
+}
+
+const onClickTitle = async (activeIndex: number) => {
+  const target = children[activeIndex]
+  if (!target || target.exposed.getDisabled()) return
+  const willOpen = !target.exposed.getShowPopup()
+  if (willOpen) {
+    await measureBar()
+    closeOthers(target.exposed.uid)
+    target.exposed.toggle(true)
+  } else {
+    target.exposed.toggle(false)
+  }
+}
+
+const close = () => {
+  closeOthers()
+}
+
+defineExpose({
+  close
+})
+</script>
+
+<style lang="scss">
+.nv-dropdown-menu {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  overflow: visible;
+}
+
+.nv-dropdown-menu__bar {
+  position: relative;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  height: 48px;
+  background-color: var(--nv-background-2, #ffffff);
+  box-shadow: 0 2px 12px rgba(100, 101, 102, 0.12);
+  z-index: 3;
+}
+
+.nv-dropdown-menu__bar--opened {
+  box-shadow: none;
+}
+
+.nv-dropdown-menu__item {
+  flex: 1;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  height: 48px;
+  padding: 0 8px;
+  box-sizing: border-box;
+}
+
+.nv-dropdown-menu__item--disabled {
+  opacity: 0.6;
+}
+
+.nv-dropdown-menu__title {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  max-width: 160px;
+}
+
+.nv-dropdown-menu__title-text {
+  font-size: 15px;
+  line-height: 22px;
+  color: var(--nv-text-color, #323233);
+}
+
+.nv-dropdown-menu__title-text--active {
+  color: var(--nv-primary-color, #1989fa);
+  font-weight: 500;
+}
+
+.nv-dropdown-menu__title-text--disabled {
+  color: var(--nv-text-color-3, #969799);
+}
+
+.nv-dropdown-menu__arrow {
+  margin-left: 4px;
+}
+</style>

@@ -1,0 +1,342 @@
+<template>
+  <scroll-view class="home-scroll" scroll-y>
+    <nv-config-provider :theme="themeMode">
+      <view class="home-page">
+        <view class="home-hero">
+          <view class="home-brand-row">
+            <view class="home-logo">
+              <text class="home-logo-text">N</text>
+            </view>
+            <text class="home-title">Nova UI</text>
+          </view>
+          <text class="home-desc">参考 Vant 4 全量 81 类（101 组件）· uni-app x 蒸汽模式跨 6 端 UI 库</text>
+          <view class="home-actions">
+            <nv-button size="small" type="primary" round @click="toggleTheme">
+              {{ themeMode === 'light' ? '切换暗黑模式' : '切换亮色模式' }}
+            </nv-button>
+          </view>
+          <view class="home-quick-grid">
+            <view
+              v-for="group in catalog"
+              :key="`q-${group.key}`"
+              class="home-quick-chip"
+              hover-class="home-pill--active"
+              @click="goCategory(group.url)"
+            >
+              <text class="home-quick-chip-text">{{ group.short }}</text>
+            </view>
+          </view>
+        </view>
+
+        <view v-for="group in catalog" :key="group.key" class="home-group">
+          <view class="home-group-head">
+            <text class="home-group-title">{{ group.title }}</text>
+            <text class="home-group-link" @click="goCategory(group.url)">查看全部 ›</text>
+          </view>
+          <view
+            v-for="item in group.items"
+            :key="item.key"
+            class="home-pill"
+            hover-class="home-pill--active"
+            @click="goComponent(group.url, item.key, item.label)"
+          >
+            <text class="home-pill-text">{{ item.label }}</text>
+            <nv-icon name="arrow" :size="16" color="#b6c3d2" />
+          </view>
+        </view>
+      </view>
+      <nv-portal />
+    </nv-config-provider>
+  </scroll-view>
+</template>
+
+<script setup lang="ts">
+import { ref } from 'vue'
+import type { NvThemeMode } from '@/uni_modules/nova-ui/index'
+
+const themeMode = ref<NvThemeMode>('light')
+
+const toggleTheme = () => {
+  themeMode.value = themeMode.value === 'light' ? 'dark' : 'light'
+}
+
+const catalog = [
+  {
+    key: 'basic',
+    short: '基础',
+    title: '基础组件 (10)',
+    url: '/pages/nova-demo/basic',
+    items: [
+      { key: 'button', label: 'Button 按钮' },
+      { key: 'cell', label: 'Cell 单元格' },
+      { key: 'config-provider', label: 'ConfigProvider 全局配置' },
+      { key: 'icon', label: 'Icon 图标' },
+      { key: 'image', label: 'Image 图片' },
+      { key: 'layout', label: 'Layout 布局' },
+      { key: 'popup', label: 'Popup 弹出层' },
+      { key: 'space', label: 'Space 间距' },
+      { key: 'style', label: 'Style 内置样式' },
+      { key: 'toast', label: 'Toast 轻提示' }
+    ]
+  },
+  {
+    key: 'form',
+    short: '表单',
+    title: '表单组件 (19)',
+    url: '/pages/nova-demo/form',
+    items: [
+      { key: 'calendar', label: 'Calendar 日历' },
+      { key: 'cascader', label: 'Cascader 级联选择' },
+      { key: 'checkbox', label: 'Checkbox 复选框' },
+      { key: 'date-picker', label: 'DatePicker 日期选择' },
+      { key: 'field', label: 'Field 输入框' },
+      { key: 'form', label: 'Form 表单' },
+      { key: 'number-keyboard', label: 'NumberKeyboard 数字键盘' },
+      { key: 'password-input', label: 'PasswordInput 密码输入框' },
+      { key: 'picker', label: 'Picker 选择器' },
+      { key: 'picker-group', label: 'PickerGroup 选择器组' },
+      { key: 'radio', label: 'Radio 单选框' },
+      { key: 'rate', label: 'Rate 评分' },
+      { key: 'search', label: 'Search 搜索' },
+      { key: 'signature', label: 'Signature 签名' },
+      { key: 'slider', label: 'Slider 滑块' },
+      { key: 'stepper', label: 'Stepper 步进器' },
+      { key: 'switch', label: 'Switch 开关' },
+      { key: 'time-picker', label: 'TimePicker 时间选择' },
+      { key: 'uploader', label: 'Uploader 文件上传' }
+    ]
+  },
+  {
+    key: 'feedback',
+    short: '反馈',
+    title: '反馈组件 (12)',
+    url: '/pages/nova-demo/feedback',
+    items: [
+      { key: 'action-sheet', label: 'ActionSheet 动作面板' },
+      { key: 'barrage', label: 'Barrage 弹幕' },
+      { key: 'dialog', label: 'Dialog 弹出框' },
+      { key: 'dropdown-menu', label: 'DropdownMenu 下拉菜单' },
+      { key: 'floating-panel', label: 'FloatingPanel 浮动面板' },
+      { key: 'floating-bubble', label: 'FloatingBubble 浮动气泡' },
+      { key: 'loading', label: 'Loading 加载' },
+      { key: 'notify', label: 'Notify 消息通知' },
+      { key: 'overlay', label: 'Overlay 遮罩层' },
+      { key: 'pull-refresh', label: 'PullRefresh 下拉刷新' },
+      { key: 'share-sheet', label: 'ShareSheet 分享面板' },
+      { key: 'swipe-cell', label: 'SwipeCell 滑动单元格' }
+    ]
+  },
+  {
+    key: 'display',
+    short: '展示',
+    title: '展示组件 (21)',
+    url: '/pages/nova-demo/display',
+    items: [
+      { key: 'badge', label: 'Badge 徽标' },
+      { key: 'circle', label: 'Circle 环形进度条' },
+      { key: 'collapse', label: 'Collapse 折叠面板' },
+      { key: 'count-down', label: 'CountDown 倒计时' },
+      { key: 'divider', label: 'Divider 分割线' },
+      { key: 'empty', label: 'Empty 空状态' },
+      { key: 'highlight', label: 'Highlight 高亮文本' },
+      { key: 'image-preview', label: 'ImagePreview 图片预览' },
+      { key: 'lazyload', label: 'Lazyload 懒加载' },
+      { key: 'list', label: 'List 列表' },
+      { key: 'notice-bar', label: 'NoticeBar 通知栏' },
+      { key: 'popover', label: 'Popover 气泡弹出框' },
+      { key: 'progress', label: 'Progress 进度条' },
+      { key: 'rolling-text', label: 'RollingText 翻滚文本' },
+      { key: 'skeleton', label: 'Skeleton 骨架屏' },
+      { key: 'steps', label: 'Steps 步骤条' },
+      { key: 'sticky', label: 'Sticky 粘性布局' },
+      { key: 'swipe', label: 'Swipe 轮播' },
+      { key: 'tag', label: 'Tag 标签' },
+      { key: 'text-ellipsis', label: 'TextEllipsis 文本省略' },
+      { key: 'watermark', label: 'Watermark 水印' }
+    ]
+  },
+  {
+    key: 'navigation',
+    short: '导航',
+    title: '导航组件 (10)',
+    url: '/pages/nova-demo/navigation',
+    items: [
+      { key: 'action-bar', label: 'ActionBar 动作栏' },
+      { key: 'back-top', label: 'BackTop 返回顶部' },
+      { key: 'grid', label: 'Grid 宫格' },
+      { key: 'index-bar', label: 'IndexBar 索引栏' },
+      { key: 'nav-bar', label: 'NavBar 导航栏' },
+      { key: 'pagination', label: 'Pagination 分页' },
+      { key: 'sidebar', label: 'Sidebar 侧边栏' },
+      { key: 'tabs', label: 'Tab 标签页' },
+      { key: 'tabbar', label: 'Tabbar 标签栏' },
+      { key: 'tree-select', label: 'TreeSelect 分类选择' }
+    ]
+  },
+  {
+    key: 'business',
+    short: '业务',
+    title: '业务组件 (9)',
+    url: '/pages/nova-demo/business',
+    items: [
+      { key: 'address-edit', label: 'AddressEdit 地址编辑' },
+      { key: 'address-list', label: 'AddressList 地址列表' },
+      { key: 'area', label: 'Area 省市区选择' },
+      { key: 'card', label: 'Card 商品卡片' },
+      { key: 'contact-card', label: 'ContactCard 联系人卡片' },
+      { key: 'contact-edit', label: 'ContactEdit 联系人编辑' },
+      { key: 'contact-list', label: 'ContactList 联系人列表' },
+      { key: 'coupon', label: 'Coupon 优惠券' },
+      { key: 'submit-bar', label: 'SubmitBar 提交订单栏' }
+    ]
+  }
+]
+
+const goCategory = (url: string) => {
+  uni.navigateTo({ url })
+}
+
+const goComponent = (url: string, comp: string, label: string) => {
+  uni.navigateTo({
+    url: `${url}?comp=${encodeURIComponent(comp)}&title=${encodeURIComponent(label)}`
+  })
+}
+</script>
+
+<style lang="scss">
+.home-scroll {
+  flex: 1;
+  height: 100%;
+}
+
+.home-page {
+  display: flex;
+  flex-direction: column;
+  padding: 20px 16px 40px 16px;
+}
+
+.home-hero {
+  display: flex;
+  flex-direction: column;
+  padding: 12px 4px 20px 4px;
+}
+
+.home-brand-row {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+}
+
+.home-logo {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  background-color: #1989fa;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  margin-right: 12px;
+}
+
+.home-logo-text {
+  font-size: 20px;
+  line-height: 24px;
+  font-weight: 700;
+  color: #ffffff;
+}
+
+.home-title {
+  font-size: 28px;
+  line-height: 34px;
+  font-weight: 600;
+  color: var(--nv-text-color, #323233);
+}
+
+.home-desc {
+  margin-top: 10px;
+  font-size: 13px;
+  line-height: 20px;
+  color: var(--nv-text-color-2, #969799);
+}
+
+.home-actions {
+  margin-top: 12px;
+  display: flex;
+  flex-direction: row;
+}
+
+.home-quick-grid {
+  margin-top: 12px;
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+}
+
+.home-quick-chip {
+  padding: 5px 12px;
+  margin-right: 8px;
+  margin-bottom: 8px;
+  border-radius: 999px;
+  background-color: var(--nv-background-2, #ffffff);
+  border-width: 1px;
+  border-style: solid;
+  border-color: var(--nv-border-color, #ebedf0);
+}
+
+.home-quick-chip-text {
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 500;
+  color: var(--nv-primary-color, #1989fa);
+}
+
+.home-group {
+  display: flex;
+  flex-direction: column;
+  margin-bottom: 18px;
+}
+
+.home-group-head {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 8px 10px 8px;
+}
+
+.home-group-title {
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--nv-text-color-2, #969799);
+}
+
+.home-group-link {
+  font-size: 13px;
+  line-height: 20px;
+  color: var(--nv-primary-color, #1989fa);
+}
+
+.home-pill {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  height: 44px;
+  padding: 0 18px;
+  margin-bottom: 10px;
+  border-radius: 999px;
+  background-color: var(--nv-background-2, #ffffff);
+}
+
+.home-pill--active {
+  background-color: var(--nv-active-color, #f2f3f5);
+}
+
+.home-pill-text {
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 500;
+  color: var(--nv-text-color, #323233);
+}
+</style>

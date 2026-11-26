@@ -1,0 +1,266 @@
+<template>
+  <view class="nv-portal">
+    <nv-toast
+      v-model:show="toastState.show"
+      :type="toastState.type"
+      :message="toastState.message"
+      :position="toastState.position"
+      :duration="toastState.duration"
+      :forbid-click="toastState.forbidClick"
+      :icon="toastState.icon"
+    />
+    <nv-dialog
+      v-model:show="dialogState.show"
+      :title="dialogState.title"
+      :message="dialogState.message"
+      :theme="dialogState.theme"
+      :show-confirm-button="dialogState.showConfirmButton"
+      :show-cancel-button="dialogState.showCancelButton"
+      :confirm-button-text="dialogState.confirmButtonText"
+      :cancel-button-text="dialogState.cancelButtonText"
+      :confirm-button-color="dialogState.confirmButtonColor"
+      :cancel-button-color="dialogState.cancelButtonColor"
+      :close-on-click-overlay="dialogState.closeOnClickOverlay"
+      :before-close="dialogState.beforeClose"
+      @confirm="onDialogConfirm"
+      @cancel="onDialogCancel"
+    />
+    <nv-notify
+      v-model:show="notifyState.show"
+      :type="notifyState.type"
+      :message="notifyState.message"
+      :duration="notifyState.duration"
+      :color="notifyState.color"
+      :background="notifyState.background"
+      :position="notifyState.position"
+    />
+    <nv-image-preview
+      v-model:show="previewState.show"
+      :images="previewState.images"
+      :start-position="previewState.startPosition"
+      :show-index="previewState.showIndex"
+      :loop="previewState.loop"
+      :closeable="previewState.closeable"
+      @change="onPreviewChange"
+      @close="onPreviewClose"
+    />
+  </view>
+</template>
+
+<script setup lang="ts">
+import { onBeforeUnmount, onMounted, reactive } from 'vue'
+import {
+  registerPortal,
+  unregisterPortal,
+  type NvDialogAction,
+  type NvDialogOptions,
+  type NvDialogTheme,
+  type NvImagePreviewOptions,
+  type NvNotifyOptions,
+  type NvNotifyPosition,
+  type NvNotifyType,
+  type NvToastOptions,
+  type NvToastPosition,
+  type NvToastType
+} from '../../common/portal/registry'
+
+defineOptions({
+  name: 'NvPortal'
+})
+
+const toastState = reactive<{
+  show: boolean
+  type: NvToastType
+  message: string | number
+  position: NvToastPosition
+  duration: number
+  forbidClick: boolean
+  icon: string
+}>({
+  show: false,
+  type: 'text',
+  message: '',
+  position: 'middle',
+  duration: 2000,
+  forbidClick: false,
+  icon: ''
+})
+
+const dialogState = reactive<{
+  show: boolean
+  title: string
+  message: string
+  theme: NvDialogTheme
+  showConfirmButton: boolean
+  showCancelButton: boolean
+  confirmButtonText: string
+  cancelButtonText: string
+  confirmButtonColor: string
+  cancelButtonColor: string
+  closeOnClickOverlay: boolean
+  beforeClose?: (action: NvDialogAction) => boolean | Promise<boolean>
+}>({
+  show: false,
+  title: '',
+  message: '',
+  theme: 'default',
+  showConfirmButton: true,
+  showCancelButton: false,
+  confirmButtonText: '确认',
+  cancelButtonText: '取消',
+  confirmButtonColor: '',
+  cancelButtonColor: '',
+  closeOnClickOverlay: false,
+  beforeClose: undefined
+})
+
+const notifyState = reactive<{
+  show: boolean
+  type: NvNotifyType
+  message: string | number
+  duration: number
+  color: string
+  background: string
+  position: NvNotifyPosition
+}>({
+  show: false,
+  type: 'danger',
+  message: '',
+  duration: 3000,
+  color: '',
+  background: '',
+  position: 'top'
+})
+
+const previewState = reactive<{
+  show: boolean
+  images: string[]
+  startPosition: number
+  showIndex: boolean
+  loop: boolean
+  closeable: boolean
+  onChange?: (index: number) => void
+  onClose?: () => void
+}>({
+  show: false,
+  images: [],
+  startPosition: 0,
+  showIndex: true,
+  loop: true,
+  closeable: false,
+  onChange: undefined,
+  onClose: undefined
+})
+
+let dialogResolver: ((action: NvDialogAction) => void) | null = null
+let dialogRejecter: ((reason?: unknown) => void) | null = null
+let registeredKey = ''
+
+const settleDialog = (action: NvDialogAction) => {
+  if (action === 'confirm') {
+    dialogResolver?.('confirm')
+  } else {
+    dialogRejecter?.('cancel')
+  }
+  dialogResolver = null
+  dialogRejecter = null
+}
+
+const onDialogConfirm = () => settleDialog('confirm')
+const onDialogCancel = () => settleDialog('cancel')
+const onPreviewChange = (index: number) => previewState.onChange?.(index)
+const onPreviewClose = () => previewState.onClose?.()
+
+const openToast = (options: NvToastOptions) => {
+  toastState.type = options.type ?? 'text'
+  toastState.message = options.message ?? ''
+  toastState.position = options.position ?? 'middle'
+  toastState.duration = options.duration ?? 2000
+  toastState.forbidClick = Boolean(options.forbidClick)
+  toastState.icon = options.icon ?? ''
+  toastState.show = true
+}
+
+const closeToast = () => {
+  toastState.show = false
+}
+
+const openDialog = (options: NvDialogOptions): Promise<NvDialogAction> => {
+  return new Promise((resolve, reject) => {
+    dialogResolver = resolve
+    dialogRejecter = reject
+    dialogState.title = options.title ?? ''
+    dialogState.message = options.message ?? ''
+    dialogState.theme = options.theme ?? 'default'
+    dialogState.showConfirmButton = options.showConfirmButton ?? true
+    dialogState.showCancelButton = options.showCancelButton ?? false
+    dialogState.confirmButtonText = options.confirmButtonText ?? '确认'
+    dialogState.cancelButtonText = options.cancelButtonText ?? '取消'
+    dialogState.confirmButtonColor = options.confirmButtonColor ?? ''
+    dialogState.cancelButtonColor = options.cancelButtonColor ?? ''
+    dialogState.closeOnClickOverlay = options.closeOnClickOverlay ?? false
+    dialogState.beforeClose = options.beforeClose
+    dialogState.show = true
+  })
+}
+
+const closeDialog = () => {
+  dialogState.show = false
+  settleDialog('cancel')
+}
+
+const openNotify = (options: NvNotifyOptions) => {
+  notifyState.type = options.type ?? 'danger'
+  notifyState.message = options.message ?? ''
+  notifyState.duration = options.duration ?? 3000
+  notifyState.color = options.color ?? ''
+  notifyState.background = options.background ?? ''
+  notifyState.position = options.position ?? 'top'
+  notifyState.show = true
+}
+
+const closeNotify = () => {
+  notifyState.show = false
+}
+
+const openImagePreview = (options: NvImagePreviewOptions) => {
+  previewState.images = options.images ?? []
+  previewState.startPosition = options.startPosition ?? 0
+  previewState.showIndex = options.showIndex ?? true
+  previewState.loop = options.loop ?? true
+  previewState.closeable = options.closeable ?? false
+  previewState.onChange = options.onChange
+  previewState.onClose = options.onClose
+  previewState.show = true
+}
+
+const closeImagePreview = () => {
+  previewState.show = false
+}
+
+onMounted(() => {
+  registeredKey = registerPortal({
+    openToast,
+    closeToast,
+    openDialog,
+    closeDialog,
+    openNotify,
+    closeNotify,
+    openImagePreview,
+    closeImagePreview
+  })
+})
+
+onBeforeUnmount(() => {
+  if (registeredKey) {
+    unregisterPortal(registeredKey)
+  }
+})
+</script>
+
+<style lang="scss">
+.nv-portal {
+  width: 0px;
+  height: 0px;
+}
+</style>

@@ -1,0 +1,620 @@
+<template>
+  <view
+    class="nv-address-edit"
+    :class="[customClass]"
+    :style="rootStyle"
+  >
+    <view class="nv-address-edit__fields">
+      <view class="nv-address-edit__field">
+        <view class="nv-address-edit__row">
+          <view class="nv-address-edit__label">
+            <text class="nv-address-edit__label-text">姓名</text>
+          </view>
+          <view class="nv-address-edit__control">
+            <input
+              class="nv-address-edit__input"
+              :value="form.name"
+              placeholder="收货人姓名"
+              placeholder-style="color: #c8c9cc; font-size: 14px;"
+              @input="onNameInput"
+            />
+            <view
+              v-if="form.name !== ''"
+              class="nv-address-edit__clear"
+              @click="clearName"
+            >
+              <nv-icon name="clear" :size="16" color="#c8c9cc" />
+            </view>
+          </view>
+        </view>
+        <view v-if="errors.name !== ''" class="nv-address-edit__error">
+          <text class="nv-address-edit__error-text">{{ errors.name }}</text>
+        </view>
+        <view class="nv-address-edit__hairline" />
+      </view>
+
+      <view class="nv-address-edit__field">
+        <view class="nv-address-edit__row">
+          <view class="nv-address-edit__label">
+            <text class="nv-address-edit__label-text">电话</text>
+          </view>
+          <view class="nv-address-edit__control">
+            <input
+              class="nv-address-edit__input"
+              type="tel"
+              :value="form.tel"
+              placeholder="收货人手机号"
+              placeholder-style="color: #c8c9cc; font-size: 14px;"
+              @input="onTelInput"
+            />
+            <view
+              v-if="form.tel !== ''"
+              class="nv-address-edit__clear"
+              @click="clearTel"
+            >
+              <nv-icon name="clear" :size="16" color="#c8c9cc" />
+            </view>
+          </view>
+        </view>
+        <view v-if="errors.tel !== ''" class="nv-address-edit__error">
+          <text class="nv-address-edit__error-text">{{ errors.tel }}</text>
+        </view>
+        <view v-if="showArea || showDetail" class="nv-address-edit__hairline" />
+      </view>
+
+      <view v-if="showArea" class="nv-address-edit__field">
+        <view
+          class="nv-address-edit__row"
+          hover-class="nv-address-edit__row--active"
+          :hover-stay-time="80"
+          @click="openAreaPopup"
+        >
+          <view class="nv-address-edit__label">
+            <text class="nv-address-edit__label-text">地区</text>
+          </view>
+          <view class="nv-address-edit__control">
+            <text
+              class="nv-address-edit__area-text"
+              :class="[areaDisplayText === '' ? 'nv-address-edit__area-text--placeholder' : '']"
+              :max-lines="1"
+            >{{ areaDisplayText !== '' ? areaDisplayText : areaPlaceholder }}</text>
+            <nv-icon name="arrow" :size="16" color="#969799" />
+          </view>
+        </view>
+        <view v-if="errors.areaCode !== ''" class="nv-address-edit__error">
+          <text class="nv-address-edit__error-text">{{ errors.areaCode }}</text>
+        </view>
+        <view v-if="showDetail" class="nv-address-edit__hairline" />
+      </view>
+
+      <view v-if="showDetail" class="nv-address-edit__field">
+        <view class="nv-address-edit__row nv-address-edit__row--top">
+          <view class="nv-address-edit__label nv-address-edit__label--top">
+            <text class="nv-address-edit__label-text">详细地址</text>
+          </view>
+          <view class="nv-address-edit__control nv-address-edit__control--top">
+            <textarea
+              class="nv-address-edit__textarea"
+              :value="form.addressDetail"
+              :maxlength="detailMaxlength"
+              placeholder="街道门牌、楼层房间号等信息"
+              placeholder-style="color: #c8c9cc; font-size: 14px;"
+              @input="onDetailInput"
+            />
+          </view>
+        </view>
+        <view v-if="errors.addressDetail !== ''" class="nv-address-edit__error">
+          <text class="nv-address-edit__error-text">{{ errors.addressDetail }}</text>
+        </view>
+      </view>
+    </view>
+
+    <view v-if="showSetDefault" class="nv-address-edit__default">
+      <text class="nv-address-edit__default-label">设为默认收货地址</text>
+      <view
+        class="nv-address-edit__switch"
+        :class="[form.isDefault ? 'nv-address-edit__switch--on' : '']"
+        @click="onToggleDefault"
+      >
+        <view
+          class="nv-address-edit__switch-node"
+          :class="[form.isDefault ? 'nv-address-edit__switch-node--on' : '']"
+        />
+      </view>
+    </view>
+
+    <view class="nv-address-edit__buttons">
+      <nv-button
+        type="danger"
+        round
+        block
+        :loading="isSaving"
+        :text="saveButtonText"
+        @click="onSave"
+      />
+      <view v-if="showDelete" class="nv-address-edit__delete-wrap">
+        <nv-button
+          type="default"
+          round
+          block
+          :loading="isDeleting"
+          :text="deleteButtonText"
+          @click="onDelete"
+        />
+      </view>
+    </view>
+
+    <nv-popup
+      v-model:show="showAreaPopup"
+      position="bottom"
+      round
+    >
+      <nv-area
+        :model-value="form.areaCode"
+        :area-list="areaList"
+        @confirm="onAreaConfirm"
+        @cancel="onAreaCancel"
+      />
+    </nv-popup>
+  </view>
+</template>
+
+<script setup lang="ts">
+import { computed, reactive, ref, watch } from 'vue'
+import { DEFAULT_AREA_LIST, type NvAreaList } from '../../common/data/area'
+import { mergeStyle, type Numeric, type StyleInput } from '../../common/utils/style'
+
+export interface NvAddressEditAreaOption {
+  code: string
+  name: string
+}
+
+export interface NvAddressEditAreaPayload {
+  selectedValues: string[]
+  selectedOptions: NvAddressEditAreaOption[]
+  selectedIndexes: number[]
+}
+
+export interface NvAddressEditInfo {
+  id?: Numeric
+  name: string
+  tel: string
+  province: string
+  city: string
+  county: string
+  addressDetail: string
+  areaCode: string
+  isDefault: boolean
+}
+
+defineOptions({
+  name: 'NvAddressEdit',
+  externalClasses: ['custom-class']
+})
+
+const props = withDefaults(
+  defineProps<{
+    areaList?: NvAreaList
+    addressInfo?: Partial<NvAddressEditInfo>
+    showDelete?: boolean
+    showSetDefault?: boolean
+    showArea?: boolean
+    showDetail?: boolean
+    saveButtonText?: string
+    deleteButtonText?: string
+    isSaving?: boolean
+    isDeleting?: boolean
+    areaPlaceholder?: string
+    detailMaxlength?: number
+    customClass?: string
+    customStyle?: StyleInput
+  }>(),
+  {
+    areaList: () => DEFAULT_AREA_LIST,
+    addressInfo: () => ({}),
+    showDelete: false,
+    showSetDefault: false,
+    showArea: true,
+    showDetail: true,
+    saveButtonText: '保存',
+    deleteButtonText: '删除',
+    isSaving: false,
+    isDeleting: false,
+    areaPlaceholder: '选择省 / 市 / 区',
+    detailMaxlength: 200,
+    customClass: '',
+    customStyle: ''
+  }
+)
+
+const emit = defineEmits<{
+  (e: 'save', info: NvAddressEditInfo): void
+  (e: 'delete', info: NvAddressEditInfo): void
+  (e: 'change-detail', value: string): void
+  (e: 'change-default', value: boolean): void
+}>()
+
+const showAreaPopup = ref(false)
+
+const form = reactive<NvAddressEditInfo>({
+  id: undefined,
+  name: '',
+  tel: '',
+  province: '',
+  city: '',
+  county: '',
+  addressDetail: '',
+  areaCode: '',
+  isDefault: false
+})
+
+const errors = reactive({
+  name: '',
+  tel: '',
+  areaCode: '',
+  addressDetail: ''
+})
+
+const resolveNamesByCode = (code: string) => {
+  if (!code || code.length < 2) {
+    return { province: '', city: '', county: '' }
+  }
+  const pCode = `${code.slice(0, 2)}0000`
+  const cCode = code.length >= 4 ? `${code.slice(0, 4)}00` : ''
+  const province = props.areaList?.province_list?.[pCode] ?? ''
+  const city = cCode ? (props.areaList?.city_list?.[cCode] ?? '') : ''
+  const county = code.length >= 6 ? (props.areaList?.county_list?.[code] ?? '') : ''
+  return { province, city, county }
+}
+
+const syncFromProps = (info?: Partial<NvAddressEditInfo>) => {
+  const src = info ?? {}
+  form.id = src.id
+  form.name = src.name ?? ''
+  form.tel = src.tel ?? ''
+  form.areaCode = src.areaCode ?? ''
+  form.addressDetail = src.addressDetail ?? ''
+  form.isDefault = Boolean(src.isDefault)
+
+  if (src.province || src.city || src.county) {
+    form.province = src.province ?? ''
+    form.city = src.city ?? ''
+    form.county = src.county ?? ''
+  } else if (form.areaCode) {
+    const resolved = resolveNamesByCode(form.areaCode)
+    form.province = resolved.province
+    form.city = resolved.city
+    form.county = resolved.county
+  } else {
+    form.province = ''
+    form.city = ''
+    form.county = ''
+  }
+
+  errors.name = ''
+  errors.tel = ''
+  errors.areaCode = ''
+  errors.addressDetail = ''
+}
+
+watch(
+  () => props.addressInfo,
+  (val) => {
+    syncFromProps(val)
+  },
+  { deep: true, immediate: true }
+)
+
+const areaDisplayText = computed(() => {
+  const parts: string[] = []
+  if (form.province) parts.push(form.province)
+  if (form.city && form.city !== form.province) parts.push(form.city)
+  if (form.county) parts.push(form.county)
+  return parts.join(' / ')
+})
+
+const rootStyle = computed(() => mergeStyle(props.customStyle))
+
+const getInputValue = (event: unknown): string => {
+  const e = event as { detail?: { value?: string } }
+  return e?.detail?.value ?? ''
+}
+
+const onNameInput = (event: unknown) => {
+  form.name = getInputValue(event)
+  if (errors.name) errors.name = ''
+}
+
+const clearName = () => {
+  form.name = ''
+}
+
+const onTelInput = (event: unknown) => {
+  form.tel = getInputValue(event)
+  if (errors.tel) errors.tel = ''
+}
+
+const clearTel = () => {
+  form.tel = ''
+}
+
+const onDetailInput = (event: unknown) => {
+  const val = getInputValue(event)
+  form.addressDetail = val
+  if (errors.addressDetail) errors.addressDetail = ''
+  emit('change-detail', val)
+}
+
+const openAreaPopup = () => {
+  showAreaPopup.value = true
+}
+
+const onAreaCancel = () => {
+  showAreaPopup.value = false
+}
+
+const onAreaConfirm = (payload: NvAddressEditAreaPayload) => {
+  const opts = payload.selectedOptions
+  form.province = opts[0]?.name ?? ''
+  form.city = opts[1]?.name ?? ''
+  form.county = opts[2]?.name ?? ''
+  form.areaCode = payload.selectedValues[payload.selectedValues.length - 1] ?? ''
+  if (errors.areaCode) errors.areaCode = ''
+  showAreaPopup.value = false
+}
+
+const onToggleDefault = () => {
+  form.isDefault = !form.isDefault
+  emit('change-default', form.isDefault)
+}
+
+const snapshotInfo = (): NvAddressEditInfo => ({
+  id: form.id,
+  name: form.name.trim(),
+  tel: form.tel.trim(),
+  province: form.province,
+  city: form.city,
+  county: form.county,
+  addressDetail: form.addressDetail.trim(),
+  areaCode: form.areaCode,
+  isDefault: form.isDefault
+})
+
+const validate = (): boolean => {
+  let valid = true
+  errors.name = ''
+  errors.tel = ''
+  errors.areaCode = ''
+  errors.addressDetail = ''
+
+  if (form.name.trim() === '') {
+    errors.name = '请填写姓名'
+    valid = false
+  }
+
+  const telTrimmed = form.tel.trim()
+  if (telTrimmed === '' || !/^[+\d][\d\s-]{6,18}$/.test(telTrimmed)) {
+    errors.tel = '请填写正确的电话'
+    valid = false
+  }
+
+  if (props.showArea && !form.areaCode && !form.province) {
+    errors.areaCode = '请选择地区'
+    valid = false
+  }
+
+  if (props.showDetail && form.addressDetail.trim() === '') {
+    errors.addressDetail = '请填写详细地址'
+    valid = false
+  }
+
+  return valid
+}
+
+const onSave = () => {
+  if (props.isSaving) return
+  if (!validate()) return
+  emit('save', snapshotInfo())
+}
+
+const onDelete = () => {
+  if (props.isDeleting) return
+  emit('delete', snapshotInfo())
+}
+</script>
+
+<style lang="scss">
+.nv-address-edit {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  padding: 12px;
+  box-sizing: border-box;
+}
+
+.nv-address-edit__fields {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  background-color: var(--nv-background-2, #ffffff);
+  border-radius: var(--nv-radius-lg, 8px);
+  overflow: hidden;
+}
+
+.nv-address-edit__field {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  padding: 10px 16px;
+  box-sizing: border-box;
+}
+
+.nv-address-edit__row {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  width: 100%;
+  min-height: 24px;
+}
+
+.nv-address-edit__row--top {
+  align-items: flex-start;
+}
+
+.nv-address-edit__row--active {
+  opacity: 0.7;
+}
+
+.nv-address-edit__label {
+  width: 72px;
+  margin-right: 12px;
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+}
+
+.nv-address-edit__label--top {
+  padding-top: 2px;
+}
+
+.nv-address-edit__label-text {
+  font-size: 14px;
+  line-height: 22px;
+  color: var(--nv-text-color, #323233);
+}
+
+.nv-address-edit__control {
+  flex: 1;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  min-width: 0;
+}
+
+.nv-address-edit__control--top {
+  align-items: flex-start;
+}
+
+.nv-address-edit__input {
+  flex: 1;
+  height: 24px;
+  font-size: 14px;
+  line-height: 24px;
+  color: var(--nv-text-color, #323233);
+  background-color: transparent;
+  min-width: 0;
+}
+
+.nv-address-edit__textarea {
+  flex: 1;
+  width: 100%;
+  height: 52px;
+  font-size: 14px;
+  line-height: 22px;
+  color: var(--nv-text-color, #323233);
+}
+
+.nv-address-edit__clear {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  padding-left: 8px;
+  flex-shrink: 0;
+}
+
+.nv-address-edit__area-text {
+  flex: 1;
+  font-size: 14px;
+  line-height: 24px;
+  color: var(--nv-text-color, #323233);
+  margin-right: 6px;
+}
+
+.nv-address-edit__area-text--placeholder {
+  color: var(--nv-text-color-3, #c8c9cc);
+}
+
+.nv-address-edit__error {
+  display: flex;
+  flex-direction: row;
+  padding-left: 84px;
+  margin-top: 4px;
+}
+
+.nv-address-edit__error-text {
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--nv-danger-color, #ee0a24);
+}
+
+.nv-address-edit__hairline {
+  position: absolute;
+  left: 16px;
+  right: 16px;
+  bottom: 0;
+  height: 0.5px;
+  background-color: var(--nv-border-color, #ebedf0);
+}
+
+.nv-address-edit__default {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 12px;
+  padding: 12px 16px;
+  background-color: var(--nv-background-2, #ffffff);
+  border-radius: var(--nv-radius-lg, 8px);
+  box-sizing: border-box;
+}
+
+.nv-address-edit__default-label {
+  font-size: 14px;
+  line-height: 22px;
+  color: var(--nv-text-color, #323233);
+}
+
+.nv-address-edit__switch {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  width: 48px;
+  height: 28px;
+  padding: 2px;
+  border-radius: 999px;
+  background-color: #dcdee0;
+  box-sizing: border-box;
+}
+
+.nv-address-edit__switch--on {
+  background-color: var(--nv-primary-color, #1989fa);
+  justify-content: flex-end;
+}
+
+.nv-address-edit__switch-node {
+  width: 24px;
+  height: 24px;
+  border-radius: 999px;
+  background-color: #ffffff;
+}
+
+.nv-address-edit__switch-node--on {
+  background-color: #ffffff;
+}
+
+.nv-address-edit__buttons {
+  display: flex;
+  flex-direction: column;
+  padding: 28px 4px 12px;
+  box-sizing: border-box;
+}
+
+.nv-address-edit__delete-wrap {
+  display: flex;
+  flex-direction: column;
+  margin-top: 12px;
+}
+</style>

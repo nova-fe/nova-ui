@@ -1,0 +1,280 @@
+<template>
+  <view
+    class="nv-radio"
+    :class="rootClasses"
+    :style="rootStyle"
+    @click="onClickRoot"
+  >
+    <view
+      v-if="labelPosition === 'left' && $slots.default"
+      class="nv-radio__label nv-radio__label--left"
+      @click.stop="onClickLabel"
+    >
+      <text class="nv-radio__label-text" :class="[isDisabled ? 'nv-radio__label-text--disabled' : '']">
+        <slot />
+      </text>
+    </view>
+
+    <view class="nv-radio__icon-wrap" @click.stop="onClickIcon">
+      <slot name="icon" :checked="checked" :disabled="isDisabled">
+        <view
+          class="nv-radio__icon"
+          :class="iconClasses"
+          :style="iconBoxStyle"
+        >
+          <view
+            v-if="resolvedShape === 'dot' && checked"
+            class="nv-radio__dot"
+            :class="[isDisabled ? 'nv-radio__dot--disabled' : '']"
+            :style="dotStyle"
+          />
+          <nv-icon
+            v-else-if="resolvedShape !== 'dot' && checked"
+            name="success"
+            :size="checkGlyphSize"
+            :color="isDisabled ? '#c8c9cc' : '#ffffff'"
+          />
+        </view>
+      </slot>
+    </view>
+
+    <view
+      v-if="labelPosition === 'right' && $slots.default"
+      class="nv-radio__label nv-radio__label--right"
+      @click.stop="onClickLabel"
+    >
+      <text class="nv-radio__label-text" :class="[isDisabled ? 'nv-radio__label-text--disabled' : '']">
+        <slot />
+      </text>
+    </view>
+  </view>
+</template>
+
+<script setup lang="ts">
+import { computed } from 'vue'
+import { useParent } from '../../common/composables/useRelation'
+import { addUnit, mergeStyle, type Numeric, type StyleInput } from '../../common/utils/style'
+import { RADIO_GROUP_KEY, type NvRadioShape } from '../nv-radio-group/context'
+
+defineOptions({
+  name: 'NvRadio',
+  externalClasses: ['custom-class']
+})
+
+const props = withDefaults(
+  defineProps<{
+    name?: unknown
+    shape?: NvRadioShape
+    disabled?: boolean
+    labelDisabled?: boolean
+    labelPosition?: 'left' | 'right'
+    iconSize?: Numeric
+    checkedColor?: string
+    customClass?: string
+    customStyle?: StyleInput
+  }>(),
+  {
+    name: undefined,
+    shape: undefined,
+    disabled: undefined,
+    labelDisabled: false,
+    labelPosition: 'right',
+    iconSize: undefined,
+    checkedColor: '',
+    customClass: '',
+    customStyle: ''
+  }
+)
+
+const emit = defineEmits<{
+  (e: 'click', event: unknown): void
+}>()
+
+const { parent } = useParent(RADIO_GROUP_KEY)
+
+const isDisabled = computed(() => Boolean(props.disabled ?? parent?.props.disabled ?? false))
+const resolvedShape = computed<NvRadioShape>(() => props.shape ?? parent?.props.shape ?? 'round')
+const resolvedIconSize = computed<Numeric>(() => props.iconSize ?? parent?.props.iconSize ?? 20)
+const resolvedCheckedColor = computed(
+  () => props.checkedColor || parent?.props.checkedColor || ''
+)
+
+const checked = computed(() => {
+  if (!parent) return false
+  return parent.props.modelValue === props.name
+})
+
+const numericIconSize = computed(() => {
+  const num = parseFloat(String(resolvedIconSize.value))
+  return Number.isNaN(num) ? 20 : num
+})
+
+const checkGlyphSize = computed(() => Math.max(10, Math.round(numericIconSize.value * 0.65)))
+
+const rootClasses = computed(() => {
+  const list: string[] = []
+  if (parent?.props.direction === 'horizontal') {
+    list.push('nv-radio--horizontal')
+  }
+  if (props.customClass) list.push(props.customClass)
+  return list
+})
+
+const rootStyle = computed(() => mergeStyle(props.customStyle))
+
+const iconClasses = computed(() => {
+  const list: string[] = [`nv-radio__icon--${resolvedShape.value}`]
+  if (checked.value) {
+    list.push(
+      resolvedShape.value === 'dot' ? 'nv-radio__icon--dot-checked' : 'nv-radio__icon--checked'
+    )
+  }
+  if (isDisabled.value) list.push('nv-radio__icon--disabled')
+  return list
+})
+
+const iconBoxStyle = computed(() => {
+  const dim = addUnit(resolvedIconSize.value) || '20px'
+  const dynamic: Record<string, string | undefined> = {
+    width: dim,
+    height: dim
+  }
+  if (checked.value && !isDisabled.value && resolvedCheckedColor.value) {
+    dynamic.borderColor = resolvedCheckedColor.value
+    if (resolvedShape.value !== 'dot') {
+      dynamic.backgroundColor = resolvedCheckedColor.value
+    }
+  }
+  return mergeStyle(dynamic)
+})
+
+const dotStyle = computed(() => {
+  const dotDim = `${Math.max(6, Math.round(numericIconSize.value * 0.5))}px`
+  return mergeStyle({
+    width: dotDim,
+    height: dotDim,
+    backgroundColor: !isDisabled.value && resolvedCheckedColor.value ? resolvedCheckedColor.value : undefined
+  })
+})
+
+const selectSelf = () => {
+  if (isDisabled.value || !parent) return
+  if (parent.props.modelValue !== props.name) {
+    parent.updateValue(props.name)
+  }
+}
+
+const onClickIcon = (event: unknown) => {
+  emit('click', event)
+  selectSelf()
+}
+
+const onClickLabel = (event: unknown) => {
+  emit('click', event)
+  if (!props.labelDisabled) {
+    selectSelf()
+  }
+}
+
+const onClickRoot = (event: unknown) => {
+  emit('click', event)
+  if (!props.labelDisabled) {
+    selectSelf()
+  }
+}
+</script>
+
+<style lang="scss">
+.nv-radio {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  margin-bottom: 8px;
+}
+
+.nv-radio--horizontal {
+  margin-right: 12px;
+}
+
+.nv-radio__icon-wrap {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.nv-radio__icon {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  border-width: 1px;
+  border-style: solid;
+  border-color: var(--nv-text-color-3, #c8c9cc);
+  background-color: transparent;
+  transition-property: background-color, border-color;
+  transition-duration: 0.2s;
+}
+
+.nv-radio__icon--round {
+  border-radius: 999px;
+}
+
+.nv-radio__icon--square {
+  border-radius: 3px;
+}
+
+.nv-radio__icon--dot {
+  border-radius: 999px;
+}
+
+.nv-radio__icon--checked {
+  background-color: var(--nv-primary-color, #1989fa);
+  border-color: var(--nv-primary-color, #1989fa);
+}
+
+.nv-radio__icon--dot-checked {
+  background-color: transparent;
+  border-color: var(--nv-primary-color, #1989fa);
+}
+
+.nv-radio__icon--disabled {
+  background-color: var(--nv-border-color, #ebedf0);
+  border-color: var(--nv-text-color-3, #c8c9cc);
+}
+
+.nv-radio__dot {
+  border-radius: 999px;
+  background-color: var(--nv-primary-color, #1989fa);
+}
+
+.nv-radio__dot--disabled {
+  background-color: var(--nv-text-color-3, #c8c9cc);
+}
+
+.nv-radio__label {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+}
+
+.nv-radio__label--right {
+  margin-left: 8px;
+}
+
+.nv-radio__label--left {
+  margin-right: 8px;
+}
+
+.nv-radio__label-text {
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--nv-text-color, #323233);
+}
+
+.nv-radio__label-text--disabled {
+  color: var(--nv-text-color-3, #c8c9cc);
+}
+</style>

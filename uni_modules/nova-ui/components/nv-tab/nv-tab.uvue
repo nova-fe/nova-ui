@@ -1,0 +1,82 @@
+<template>
+  <view
+    v-if="isActive"
+    class="nv-tab"
+    :class="[animated ? 'nv-tab--animated' : '', customClass]"
+    :style="rootStyle"
+  >
+    <slot />
+  </view>
+</template>
+
+<script setup lang="ts">
+import { computed } from 'vue'
+import { useParent } from '../../common/composables/useRelation'
+import { mergeStyle, type Numeric, type StyleInput } from '../../common/utils/style'
+import { TABS_KEY } from '../nv-tabs/context'
+
+defineOptions({
+  name: 'NvTab',
+  externalClasses: ['custom-class']
+})
+
+const props = withDefaults(
+  defineProps<{
+    title?: string
+    name?: Numeric
+    disabled?: boolean
+    dot?: boolean
+    badge?: Numeric
+    customClass?: string
+    customStyle?: StyleInput
+  }>(),
+  {
+    title: '',
+    name: undefined,
+    disabled: false,
+    dot: false,
+    badge: undefined,
+    customClass: '',
+    customStyle: ''
+  }
+)
+
+const { parent, index } = useParent(TABS_KEY, {
+  getTitle: () => props.title,
+  getName: () => props.name,
+  getDisabled: () => props.disabled,
+  getDot: () => props.dot,
+  getBadge: () => props.badge
+})
+
+const isActive = computed(() => {
+  if (!parent || index.value === -1) return false
+  return parent.props.isTabActive(props.name, index.value)
+})
+
+const animated = computed(() => (parent ? parent.props.getAnimated() : false))
+
+const rootStyle = computed(() => mergeStyle(props.customStyle))
+</script>
+
+<style lang="scss">
+.nv-tab {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.nv-tab--animated {
+  animation: nv-tab-fade-in 0.25s ease;
+}
+
+@keyframes nv-tab-fade-in {
+  0% {
+    opacity: 0;
+  }
+  100% {
+    opacity: 1;
+  }
+}
+</style>

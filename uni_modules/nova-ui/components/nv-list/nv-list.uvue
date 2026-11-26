@@ -1,0 +1,207 @@
+<template>
+  <scroll-view
+    v-if="useScrollView"
+    class="nv-list nv-list--scroll"
+    :class="[customClass]"
+    :style="rootStyle"
+    scroll-y
+    :lower-threshold="offsetPx"
+    @scrolltolower="check"
+  >
+    <view class="nv-list__body">
+      <slot />
+    </view>
+
+    <view v-if="loading" class="nv-list__status">
+      <slot name="loading">
+        <nv-loading :size="16" :text="loadingText" :text-size="14" color="#969799" />
+      </slot>
+    </view>
+
+    <view v-else-if="finished" class="nv-list__status">
+      <slot name="finished">
+        <text v-if="finishedText" class="nv-list__finished-text">{{ finishedText }}</text>
+      </slot>
+    </view>
+
+    <view v-else-if="error" class="nv-list__status" @click="onClickError">
+      <slot name="error">
+        <text v-if="errorText" class="nv-list__error-text">{{ errorText }}</text>
+      </slot>
+    </view>
+  </scroll-view>
+
+  <view
+    v-else
+    class="nv-list"
+    :class="[customClass]"
+    :style="rootStyle"
+  >
+    <view class="nv-list__body">
+      <slot />
+    </view>
+
+    <view v-if="loading" class="nv-list__status">
+      <slot name="loading">
+        <nv-loading :size="16" :text="loadingText" :text-size="14" color="#969799" />
+      </slot>
+    </view>
+
+    <view v-else-if="finished" class="nv-list__status">
+      <slot name="finished">
+        <text v-if="finishedText" class="nv-list__finished-text">{{ finishedText }}</text>
+      </slot>
+    </view>
+
+    <view v-else-if="error" class="nv-list__status" @click="onClickError">
+      <slot name="error">
+        <text v-if="errorText" class="nv-list__error-text">{{ errorText }}</text>
+      </slot>
+    </view>
+
+    <view v-else class="nv-list__trigger" @click="check">
+      <text class="nv-list__trigger-text">点击加载更多</text>
+    </view>
+  </view>
+</template>
+
+<script setup lang="ts">
+import { computed, onMounted } from 'vue'
+import { addUnit, mergeStyle, type Numeric, type StyleInput } from '../../common/utils/style'
+
+defineOptions({
+  name: 'NvList',
+  externalClasses: ['custom-class']
+})
+
+const props = withDefaults(
+  defineProps<{
+    loading?: boolean
+    error?: boolean
+    finished?: boolean
+    offset?: Numeric
+    loadingText?: string
+    finishedText?: string
+    errorText?: string
+    immediateCheck?: boolean
+    height?: Numeric
+    customClass?: string
+    customStyle?: StyleInput
+  }>(),
+  {
+    loading: false,
+    error: false,
+    finished: false,
+    offset: 300,
+    loadingText: '加载中...',
+    finishedText: '没有更多了',
+    errorText: '请求失败，点击重新加载',
+    immediateCheck: true,
+    height: '',
+    customClass: '',
+    customStyle: ''
+  }
+)
+
+const emit = defineEmits<{
+  (e: 'update:loading', value: boolean): void
+  (e: 'update:error', value: boolean): void
+  (e: 'load'): void
+}>()
+
+const useScrollView = computed(() => props.height !== '' && props.height !== 0)
+
+const offsetPx = computed(() => {
+  const num = Number(props.offset)
+  return Number.isNaN(num) || num < 0 ? 300 : num
+})
+
+const rootStyle = computed(() =>
+  mergeStyle(
+    {
+      height: useScrollView.value ? addUnit(props.height) : undefined
+    },
+    props.customStyle
+  )
+)
+
+const check = () => {
+  if (props.loading || props.finished || props.error) {
+    return
+  }
+  emit('update:loading', true)
+  emit('load')
+}
+
+const onClickError = () => {
+  emit('update:error', false)
+  emit('update:loading', true)
+  emit('load')
+}
+
+onMounted(() => {
+  if (props.immediateCheck) {
+    check()
+  }
+})
+
+defineExpose({
+  check
+})
+</script>
+
+<style lang="scss">
+.nv-list {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+}
+
+.nv-list--scroll {
+  overflow: hidden;
+}
+
+.nv-list__body {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+}
+
+.nv-list__status {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  height: 50px;
+  width: 100%;
+}
+
+.nv-list__finished-text {
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--nv-text-color-2, #969799);
+  text-align: center;
+}
+
+.nv-list__error-text {
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--nv-text-color-2, #969799);
+  text-align: center;
+}
+
+.nv-list__trigger {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  height: 44px;
+  width: 100%;
+}
+
+.nv-list__trigger-text {
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--nv-text-color-2, #969799);
+}
+</style>

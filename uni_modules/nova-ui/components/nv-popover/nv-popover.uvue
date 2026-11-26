@@ -1,0 +1,365 @@
+<template>
+  <view class="nv-popover" :class="[customClass]" :style="rootStyle">
+    <view
+      v-if="show && (overlay || closeOnClickOutside)"
+      class="nv-popover__backdrop"
+      :class="[overlay ? 'nv-popover__backdrop--visible' : '']"
+      :style="backdropStyle"
+      @click="onClickOutside"
+    />
+
+    <view :id="refId" class="nv-popover__reference" @click="onClickReference">
+      <slot name="reference" />
+    </view>
+
+    <view
+      v-if="show"
+      class="nv-popover__popup"
+      :class="[
+        theme === 'dark' ? 'nv-popover__popup--dark' : 'nv-popover__popup--light'
+      ]"
+      :style="popupStyle"
+      @click.stop
+    >
+      <view
+        v-if="showArrow"
+        class="nv-popover__arrow"
+        :class="[
+          `nv-popover__arrow--${placement}`,
+          theme === 'dark' ? 'nv-popover__arrow--dark' : 'nv-popover__arrow--light'
+        ]"
+      />
+      <view class="nv-popover__content">
+        <slot>
+          <view
+            v-for="(action, idx) in actions"
+            :key="idx"
+            class="nv-popover__action"
+            :class="[
+              action.disabled ? 'nv-popover__action--disabled' : '',
+              idx > 0 ? (theme === 'dark' ? 'nv-popover__action--border-dark' : 'nv-popover__action--border-light') : '',
+              action.className || ''
+            ]"
+            @click="onSelectAction(action, idx)"
+          >
+            <view v-if="action.icon" class="nv-popover__action-icon">
+              <nv-icon
+                :name="action.icon"
+                :size="18"
+                :color="action.color || (theme === 'dark' ? '#ffffff' : '#323233')"
+              />
+            </view>
+            <text
+              class="nv-popover__action-text"
+              :class="[theme === 'dark' ? 'nv-popover__action-text--dark' : 'nv-popover__action-text--light']"
+              :style="action.color ? `color:${action.color}` : ''"
+            >{{ action.text }}</text>
+          </view>
+        </slot>
+      </view>
+    </view>
+  </view>
+</template>
+
+<script setup lang="ts">
+import { computed, getCurrentInstance, nextTick, ref, watch } from 'vue'
+import { useId } from '../../common/composables/useId'
+import { useRect, type NvRect } from '../../common/composables/useRect'
+import { mergeStyle, type StyleInput } from '../../common/utils/style'
+
+export interface NvPopoverAction {
+  text: string
+  icon?: string
+  color?: string
+  disabled?: boolean
+  className?: string
+}
+
+defineOptions({
+  name: 'NvPopover',
+  externalClasses: ['custom-class']
+})
+
+const props = withDefaults(
+  defineProps<{
+    show?: boolean
+    actions?: NvPopoverAction[]
+    placement?: 'top' | 'bottom' | 'left' | 'right'
+    theme?: 'light' | 'dark'
+    trigger?: 'click' | 'manual'
+    showArrow?: boolean
+    overlay?: boolean
+    closeOnClickAction?: boolean
+    closeOnClickOutside?: boolean
+    zIndex?: number
+    customClass?: string
+    customStyle?: StyleInput
+  }>(),
+  {
+    show: false,
+    actions: () => [],
+    placement: 'bottom',
+    theme: 'light',
+    trigger: 'click',
+    showArrow: true,
+    overlay: false,
+    closeOnClickAction: true,
+    closeOnClickOutside: true,
+    zIndex: 2000,
+    customClass: '',
+    customStyle: ''
+  }
+)
+
+const emit = defineEmits<{
+  (e: 'update:show', value: boolean): void
+  (e: 'select', action: NvPopoverAction, index: number): void
+  (e: 'open'): void
+  (e: 'close'): void
+}>()
+
+const instance = getCurrentInstance()
+const refId = useId('nv-popover-ref')
+const refRect = ref<NvRect>({ width: 0, height: 0, top: 0, left: 0, right: 0, bottom: 0 })
+const hasMeasured = ref(false)
+
+const measureReference = async () => {
+  await nextTick()
+  const rect = (await useRect(`#${refId}`, false, instance?.proxy)) as NvRect
+  if (rect && (rect.width > 0 || rect.height > 0)) {
+    refRect.value = rect
+    hasMeasured.value = true
+  }
+}
+
+watch(
+  () => props.show,
+  (val) => {
+    if (val) {
+      measureReference()
+      emit('open')
+    } else {
+      emit('close')
+    }
+  },
+  { immediate: true }
+)
+
+const rootStyle = computed(() => mergeStyle(props.customStyle))
+
+const backdropStyle = computed(() =>
+  mergeStyle({
+    zIndex: props.zIndex - 1
+  })
+)
+
+const popupStyle = computed(() => {
+  const base: Record<string, string | number | undefined> = {
+    zIndex: props.zIndex
+  }
+  if (!hasMeasured.value) {
+    base.opacity = 0
+    return mergeStyle(base)
+  }
+  let winW = 375
+  try {
+    const info = uni.getWindowInfo?.()
+    if (info && info.windowWidth > 0) winW = info.windowWidth
+  } catch {
+    // fallback
+  }
+
+  const r = refRect.value
+  const popW = 136
+  const gap = 8
+
+  if (props.placement === 'bottom') {
+    const rawLeft = r.left + r.width / 2 - popW / 2
+    const clampedLeft = Math.min(Math.max(12, rawLeft), Math.max(12, winW - popW - 12))
+    base.top = `${Math.round(r.bottom + gap)}px`
+    base.left = `${Math.round(clampedLeft)}px`
+  } else if (props.placement === 'top') {
+    const rawLeft = r.left + r.width / 2 - popW / 2
+    const clampedLeft = Math.min(Math.max(12, rawLeft), Math.max(12, winW - popW - 12))
+    base.top = `${Math.max(12, Math.round(r.top - gap - Math.max(1, props.actions.length) * 42))}px`
+    base.left = `${Math.round(clampedLeft)}px`
+  } else if (props.placement === 'left') {
+    base.top = `${Math.round(r.top)}px`
+    base.left = `${Math.max(12, Math.round(r.left - popW - gap))}px`
+  } else {
+    base.top = `${Math.round(r.top)}px`
+    base.left = `${Math.min(winW - popW - 12, Math.round(r.right + gap))}px`
+  }
+  base.width = `${popW}px`
+  return mergeStyle(base)
+})
+
+const updateShow = (val: boolean) => {
+  if (val !== props.show) {
+    emit('update:show', val)
+  }
+}
+
+const onClickReference = async () => {
+  if (props.trigger === 'click') {
+    if (!props.show) {
+      await measureReference()
+    }
+    updateShow(!props.show)
+  }
+}
+
+const onClickOutside = () => {
+  if (props.closeOnClickOutside) {
+    updateShow(false)
+  }
+}
+
+const onSelectAction = (action: NvPopoverAction, index: number) => {
+  if (action.disabled) return
+  emit('select', action, index)
+  if (props.closeOnClickAction) {
+    updateShow(false)
+  }
+}
+</script>
+
+<style lang="scss">
+.nv-popover {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  overflow: visible;
+}
+
+.nv-popover__backdrop {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background-color: transparent;
+}
+
+.nv-popover__backdrop--visible {
+  background-color: rgba(0, 0, 0, 0.5);
+}
+
+.nv-popover__reference {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  position: relative;
+  overflow: visible;
+}
+
+.nv-popover__popup {
+  position: fixed;
+  border-radius: 8px;
+  display: flex;
+  flex-direction: column;
+  min-width: 120px;
+  overflow: visible;
+}
+
+.nv-popover__popup--light {
+  background-color: var(--nv-background-2, #ffffff);
+  box-shadow: 0 4px 16px rgba(50, 50, 51, 0.16);
+}
+
+.nv-popover__popup--dark {
+  background-color: #4a4a4a;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.28);
+}
+
+.nv-popover__arrow {
+  position: absolute;
+  width: 8px;
+  height: 8px;
+  transform: rotate(45deg);
+}
+
+.nv-popover__arrow--light {
+  background-color: var(--nv-background-2, #ffffff);
+}
+
+.nv-popover__arrow--dark {
+  background-color: #4a4a4a;
+}
+
+.nv-popover__arrow--bottom {
+  top: -4px;
+  left: 50%;
+  margin-left: -4px;
+}
+
+.nv-popover__arrow--top {
+  bottom: -4px;
+  left: 50%;
+  margin-left: -4px;
+}
+
+.nv-popover__arrow--left {
+  right: -4px;
+  top: 16px;
+}
+
+.nv-popover__arrow--right {
+  left: -4px;
+  top: 16px;
+}
+
+.nv-popover__content {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.nv-popover__action {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  padding: 11px 16px;
+  box-sizing: border-box;
+}
+
+.nv-popover__action--disabled {
+  opacity: 0.45;
+}
+
+.nv-popover__action--border-light {
+  border-top-width: 0.5px;
+  border-top-style: solid;
+  border-top-color: var(--nv-border-color, #ebedf0);
+}
+
+.nv-popover__action--border-dark {
+  border-top-width: 0.5px;
+  border-top-style: solid;
+  border-top-color: rgba(255, 255, 255, 0.14);
+}
+
+.nv-popover__action-icon {
+  margin-right: 8px;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+}
+
+.nv-popover__action-text {
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.nv-popover__action-text--light {
+  color: var(--nv-text-color, #323233);
+}
+
+.nv-popover__action-text--dark {
+  color: #ffffff;
+}
+</style>

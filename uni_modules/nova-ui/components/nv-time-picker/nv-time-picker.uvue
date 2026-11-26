@@ -1,0 +1,286 @@
+<template>
+  <nv-picker
+    ref="pickerRef"
+    :model-value="currentValues"
+    :columns="columns"
+    :title="title"
+    :confirm-button-text="confirmButtonText"
+    :cancel-button-text="cancelButtonText"
+    :toolbar-position="toolbarPosition"
+    :show-toolbar="showToolbar"
+    :loading="loading"
+    :readonly="readonly"
+    :option-height="optionHeight"
+    :visible-option-num="visibleOptionNum"
+    :custom-class="customClass"
+    :custom-style="customStyle"
+    @update:model-value="onUpdateModelValue"
+    @change="onChange"
+    @confirm="onConfirm"
+    @cancel="onCancel"
+  />
+</template>
+
+<script setup lang="ts">
+import { computed, ref, watch } from 'vue'
+import type { Numeric, StyleInput } from '../../common/utils/style'
+import type {
+  NvPickerChangeEvent,
+  NvPickerColumn,
+  NvPickerConfirmEvent,
+  NvPickerOption
+} from '../nv-picker/context'
+import type { NvPickerToolbarPosition } from '../nv-picker/nv-picker.uvue'
+
+export type NvTimePickerColumnType = 'hour' | 'minute' | 'second'
+export type NvTimePickerFormatter = (
+  type: NvTimePickerColumnType,
+  option: NvPickerOption
+) => NvPickerOption
+export type NvTimePickerFilter = (
+  type: NvTimePickerColumnType,
+  options: NvPickerOption[]
+) => NvPickerOption[]
+
+defineOptions({
+  name: 'NvTimePicker',
+  externalClasses: ['custom-class']
+})
+
+const props = withDefaults(
+  defineProps<{
+    modelValue?: string[]
+    columnsType?: NvTimePickerColumnType[]
+    minHour?: Numeric
+    maxHour?: Numeric
+    minMinute?: Numeric
+    maxMinute?: Numeric
+    minSecond?: Numeric
+    maxSecond?: Numeric
+    minTime?: string
+    maxTime?: string
+    title?: string
+    confirmButtonText?: string
+    cancelButtonText?: string
+    toolbarPosition?: NvPickerToolbarPosition
+    showToolbar?: boolean
+    loading?: boolean
+    readonly?: boolean
+    optionHeight?: number
+    visibleOptionNum?: number
+    formatter?: NvTimePickerFormatter
+    filter?: NvTimePickerFilter
+    customClass?: string
+    customStyle?: StyleInput
+  }>(),
+  {
+    modelValue: () => [],
+    columnsType: () => ['hour', 'minute'],
+    minHour: 0,
+    maxHour: 23,
+    minMinute: 0,
+    maxMinute: 59,
+    minSecond: 0,
+    maxSecond: 59,
+    minTime: '',
+    maxTime: '',
+    title: '',
+    confirmButtonText: '确认',
+    cancelButtonText: '取消',
+    toolbarPosition: 'top',
+    showToolbar: true,
+    loading: false,
+    readonly: false,
+    optionHeight: 44,
+    visibleOptionNum: 5,
+    formatter: undefined,
+    filter: undefined,
+    customClass: '',
+    customStyle: ''
+  }
+)
+
+const emit = defineEmits<{
+  (e: 'update:modelValue', value: string[]): void
+  (e: 'confirm', payload: NvPickerConfirmEvent): void
+  (e: 'cancel', payload: NvPickerConfirmEvent): void
+  (e: 'change', payload: NvPickerChangeEvent): void
+}>()
+
+const padZero = (num: number): string => String(num).padStart(2, '0')
+
+const clampNumber = (val: number, min: number, max: number): number => {
+  if (val < min) return min
+  if (val > max) return max
+  return val
+}
+
+const parseTimeParts = (timeStr: string): number[] | null => {
+  if (!timeStr) return null
+  const parts = timeStr.split(':').map((item) => Number(item))
+  if (parts.some((n) => Number.isNaN(n))) return null
+  return parts
+}
+
+const toInt = (val: Numeric, fallback: number): number => {
+  const n = Number(val)
+  return Number.isNaN(n) ? fallback : Math.floor(n)
+}
+
+const getBounds = (values: string[]) => {
+  const minParts = parseTimeParts(props.minTime)
+  const maxParts = parseTimeParts(props.maxTime)
+
+  const minH = minParts ? clampNumber(minParts[0] ?? 0, 0, 23) : clampNumber(toInt(props.minHour, 0), 0, 23)
+  const maxH = maxParts ? clampNumber(maxParts[0] ?? 23, 0, 23) : clampNumber(toInt(props.maxHour, 23), 0, 23)
+
+  const hourIdx = props.columnsType.indexOf('hour')
+  const rawHour = hourIdx !== -1 && values[hourIdx] !== undefined ? Number(values[hourIdx]) : minH
+  const curHour = clampNumber(Number.isNaN(rawHour) ? minH : rawHour, minH, maxH)
+
+  let minM = clampNumber(toInt(props.minMinute, 0), 0, 59)
+  let maxM = clampNumber(toInt(props.maxMinute, 59), 0, 59)
+  if (minParts && curHour === minH && minParts[1] !== undefined) {
+    minM = Math.max(minM, clampNumber(minParts[1], 0, 59))
+  }
+  if (maxParts && curHour === maxH && maxParts[1] !== undefined) {
+    maxM = Math.min(maxM, clampNumber(maxParts[1], 0, 59))
+  }
+
+  const minIdx = props.columnsType.indexOf('minute')
+  const rawMinute = minIdx !== -1 && values[minIdx] !== undefined ? Number(values[minIdx]) : minM
+  const curMinute = clampNumber(Number.isNaN(rawMinute) ? minM : rawMinute, minM, maxM)
+
+  let minS = clampNumber(toInt(props.minSecond, 0), 0, 59)
+  let maxS = clampNumber(toInt(props.maxSecond, 59), 0, 59)
+  if (minParts && curHour === minH && curMinute === minM && minParts[2] !== undefined) {
+    minS = Math.max(minS, clampNumber(minParts[2], 0, 59))
+  }
+  if (maxParts && curHour === maxH && curMinute === maxM && maxParts[2] !== undefined) {
+    maxS = Math.min(maxS, clampNumber(maxParts[2], 0, 59))
+  }
+
+  const secIdx = props.columnsType.indexOf('second')
+  const rawSecond = secIdx !== -1 && values[secIdx] !== undefined ? Number(values[secIdx]) : minS
+  const curSecond = clampNumber(Number.isNaN(rawSecond) ? minS : rawSecond, minS, maxS)
+
+  return {
+    minH,
+    maxH,
+    minM,
+    maxM,
+    minS,
+    maxS,
+    curHour,
+    curMinute,
+    curSecond
+  }
+}
+
+const normalizeValues = (rawValues: string[]): string[] => {
+  const b = getBounds(rawValues)
+  return props.columnsType.map((type) => {
+    if (type === 'hour') return padZero(b.curHour)
+    if (type === 'minute') return padZero(b.curMinute)
+    return padZero(b.curSecond)
+  })
+}
+
+const currentValues = ref<string[]>(normalizeValues(props.modelValue || []))
+
+watch(
+  () => [
+    props.modelValue,
+    props.columnsType,
+    props.minHour,
+    props.maxHour,
+    props.minMinute,
+    props.maxMinute,
+    props.minSecond,
+    props.maxSecond,
+    props.minTime,
+    props.maxTime
+  ],
+  () => {
+    const next = normalizeValues(
+      props.modelValue && props.modelValue.length > 0 ? props.modelValue : currentValues.value
+    )
+    const isSame =
+      next.length === currentValues.value.length &&
+      next.every((v, idx) => v === currentValues.value[idx])
+    if (!isSame) {
+      currentValues.value = next
+    }
+  },
+  { immediate: true, deep: true }
+)
+
+const buildRangeOptions = (
+  type: NvTimePickerColumnType,
+  start: number,
+  end: number
+): NvPickerOption[] => {
+  let list: NvPickerOption[] = []
+  for (let i = start; i <= end; i += 1) {
+    const strVal = padZero(i)
+    let opt: NvPickerOption = {
+      text: strVal,
+      value: strVal
+    }
+    if (props.formatter) {
+      opt = props.formatter(type, opt)
+    }
+    list.push(opt)
+  }
+  if (props.filter) {
+    list = props.filter(type, list)
+  }
+  return list
+}
+
+const columns = computed<NvPickerColumn[]>(() => {
+  const b = getBounds(currentValues.value)
+  return props.columnsType.map((type) => {
+    if (type === 'hour') return buildRangeOptions('hour', b.minH, b.maxH)
+    if (type === 'minute') return buildRangeOptions('minute', b.minM, b.maxM)
+    return buildRangeOptions('second', b.minS, b.maxS)
+  })
+})
+
+const onUpdateModelValue = (vals: Numeric[]) => {
+  const normalized = normalizeValues(vals.map((v) => String(v)))
+  currentValues.value = normalized
+  emit('update:modelValue', normalized)
+}
+
+const onChange = (payload: NvPickerChangeEvent) => {
+  const normalized = normalizeValues(payload.selectedValues.map((v) => String(v)))
+  currentValues.value = normalized
+  emit('change', {
+    ...payload,
+    selectedValues: normalized
+  })
+}
+
+const onConfirm = (payload: NvPickerConfirmEvent) => {
+  const normalized = normalizeValues(payload.selectedValues.map((v) => String(v)))
+  currentValues.value = normalized
+  emit('confirm', {
+    ...payload,
+    selectedValues: normalized
+  })
+}
+
+const onCancel = (payload: NvPickerConfirmEvent) => {
+  emit('cancel', payload)
+}
+
+const pickerRef = ref<{ confirm: () => NvPickerConfirmEvent } | null>(null)
+
+defineExpose({
+  confirm: () => pickerRef.value?.confirm()
+})
+</script>
+
+<style lang="scss">
+</style>

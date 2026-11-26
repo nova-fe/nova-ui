@@ -1,0 +1,259 @@
+<template>
+  <view class="nv-pull-refresh" :class="[customClass]" :style="rootStyle">
+    <view
+      class="nv-pull-refresh__track"
+      :style="trackStyle"
+      @touchstart="onTouchStart"
+      @touchmove="onTouchMove"
+      @touchend="onTouchEnd"
+      @touchcancel="onTouchEnd"
+    >
+      <view class="nv-pull-refresh__head" :style="headStyle">
+        <slot v-if="status === 'normal'" name="normal" />
+        <slot v-else-if="status === 'pulling'" name="pulling" :distance="distance">
+          <text class="nv-pull-refresh__text">{{ pullingText }}</text>
+        </slot>
+        <slot v-else-if="status === 'loosing'" name="loosing" :distance="distance">
+          <text class="nv-pull-refresh__text">{{ loosingText }}</text>
+        </slot>
+        <slot v-else-if="status === 'loading'" name="loading" :distance="distance">
+          <view class="nv-pull-refresh__loading">
+            <nv-loading :size="16" color="#969799" />
+            <text class="nv-pull-refresh__loading-text">{{ loadingText }}</text>
+          </view>
+        </slot>
+        <slot v-else-if="status === 'success'" name="success">
+          <text class="nv-pull-refresh__text">{{ successText }}</text>
+        </slot>
+      </view>
+      <slot />
+    </view>
+  </view>
+</template>
+
+<script setup lang="ts">
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { useTouch } from '../../common/composables/useTouch'
+import { mergeStyle, type Numeric, type StyleInput } from '../../common/utils/style'
+
+export type NvPullRefreshStatus = 'normal' | 'pulling' | 'loosing' | 'loading' | 'success'
+
+defineOptions({
+  name: 'NvPullRefresh',
+  externalClasses: ['custom-class']
+})
+
+const props = withDefaults(
+  defineProps<{
+    modelValue?: boolean
+    pullingText?: string
+    loosingText?: string
+    loadingText?: string
+    successText?: string
+    successDuration?: number
+    headHeight?: Numeric
+    pullDistance?: Numeric
+    animationDuration?: number
+    disabled?: boolean
+    customClass?: string
+    customStyle?: StyleInput
+  }>(),
+  {
+    modelValue: false,
+    pullingText: '下拉即可刷新...',
+    loosingText: '释放即可刷新...',
+    loadingText: '加载中...',
+    successText: '',
+    successDuration: 500,
+    headHeight: 50,
+    pullDistance: 50,
+    animationDuration: 300,
+    disabled: false,
+    customClass: '',
+    customStyle: ''
+  }
+)
+
+const emit = defineEmits<{
+  (e: 'update:modelValue', value: boolean): void
+  (e: 'refresh'): void
+  (e: 'change', detail: { status: NvPullRefreshStatus; distance: number }): void
+}>()
+
+const touch = useTouch()
+const status = ref<NvPullRefreshStatus>('normal')
+const distance = ref(0)
+const duration = ref(0)
+
+let tracking = false
+let successTimer: ReturnType<typeof setTimeout> | null = null
+
+const parseNumber = (val: Numeric, fallback: number): number => {
+  const num = Number(val)
+  return Number.isNaN(num) || num <= 0 ? fallback : num
+}
+
+const headHeightNum = computed(() => parseNumber(props.headHeight, 50))
+const pullDistanceNum = computed(() => parseNumber(props.pullDistance, headHeightNum.value))
+
+const isTouchable = computed(
+  () => !props.disabled && status.value !== 'loading' && status.value !== 'success'
+)
+
+const rootStyle = computed(() => mergeStyle(props.customStyle))
+
+const trackStyle = computed(() =>
+  mergeStyle({
+    transform: distance.value > 0 ? `translate3d(0, ${distance.value}px, 0)` : 'translate3d(0, 0, 0)',
+    transition: duration.value > 0 ? `transform ${duration.value}ms ease` : 'none'
+  })
+)
+
+const headStyle = computed(() =>
+  mergeStyle({
+    height: `${headHeightNum.value}px`,
+    top: `${-headHeightNum.value}px`
+  })
+)
+
+const clearSuccessTimer = () => {
+  if (successTimer) {
+    clearTimeout(successTimer)
+    successTimer = null
+  }
+}
+
+const ease = (dist: number): number => {
+  const threshold = pullDistanceNum.value
+  let result = dist
+  if (result > threshold) {
+    if (result < threshold * 2) {
+      result = threshold + (result - threshold) / 2
+    } else {
+      result = threshold * 1.5 + (result - threshold * 2) / 4
+    }
+  }
+  return Math.round(result)
+}
+
+const setStatus = (nextDistance: number, isLoading?: boolean) => {
+  const threshold = pullDistanceNum.value
+  distance.value = nextDistance
+  let nextStatus: NvPullRefreshStatus
+  if (isLoading) {
+    nextStatus = 'loading'
+  } else if (nextDistance === 0) {
+    nextStatus = 'normal'
+  } else if (nextDistance < threshold) {
+    nextStatus = 'pulling'
+  } else {
+    nextStatus = 'loosing'
+  }
+  status.value = nextStatus
+  emit('change', { status: nextStatus, distance: nextDistance })
+}
+
+const showSuccessTip = () => {
+  clearSuccessTimer()
+  status.value = 'success'
+  emit('change', { status: 'success', distance: headHeightNum.value })
+  successTimer = setTimeout(() => {
+    setStatus(0)
+  }, props.successDuration)
+}
+
+const onTouchStart = (event: unknown) => {
+  if (!isTouchable.value) return
+  tracking = true
+  duration.value = 0
+  touch.start(event as Parameters<typeof touch.start>[0])
+}
+
+const onTouchMove = (event: unknown) => {
+  if (!isTouchable.value || !tracking) return
+  touch.move(event as Parameters<typeof touch.move>[0])
+  if (touch.deltaY.value >= 0 && touch.isVertical()) {
+    setStatus(ease(touch.deltaY.value))
+  }
+}
+
+const onTouchEnd = () => {
+  if (!tracking) return
+  tracking = false
+  if (!isTouchable.value) return
+  duration.value = props.animationDuration
+  if (status.value === 'loosing') {
+    setStatus(headHeightNum.value, true)
+    emit('update:modelValue', true)
+    emit('refresh')
+  } else {
+    setStatus(0)
+  }
+}
+
+watch(
+  () => props.modelValue,
+  (val) => {
+    duration.value = props.animationDuration
+    if (val) {
+      clearSuccessTimer()
+      setStatus(headHeightNum.value, true)
+    } else if (props.successText !== '' && status.value === 'loading') {
+      showSuccessTip()
+    } else {
+      setStatus(0)
+    }
+  }
+)
+
+onBeforeUnmount(() => {
+  clearSuccessTimer()
+})
+</script>
+
+<style lang="scss">
+.nv-pull-refresh {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  overflow: hidden;
+}
+
+.nv-pull-refresh__track {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+}
+
+.nv-pull-refresh__head {
+  position: absolute;
+  left: 0;
+  right: 0;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+
+.nv-pull-refresh__loading {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+}
+
+.nv-pull-refresh__text {
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--nv-text-color-3, #969799);
+}
+
+.nv-pull-refresh__loading-text {
+  margin-left: 8px;
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--nv-text-color-3, #969799);
+}
+</style>

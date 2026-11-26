@@ -1,0 +1,317 @@
+<template>
+  <nv-popup
+    :show="show"
+    position="bottom"
+    :round="round"
+    :overlay="overlay"
+    :close-on-click-overlay="closeOnClickOverlay"
+    :safe-area-inset-bottom="safeAreaInsetBottom"
+    :z-index="zIndex"
+    @update:show="onPopupUpdate"
+  >
+    <view class="nv-action-sheet" :class="[customClass]" :style="boxStyle">
+      <view v-if="title !== ''" class="nv-action-sheet__header">
+        <text class="nv-action-sheet__title">{{ title }}</text>
+        <view
+          v-if="closeable"
+          class="nv-action-sheet__close"
+          @click.stop="onClickClose"
+        >
+          <nv-icon :name="closeIcon" :size="18" color="#c8c9cc" />
+        </view>
+      </view>
+
+      <view v-if="description !== '' || $slots.description" class="nv-action-sheet__description">
+        <slot name="description">
+          <text class="nv-action-sheet__description-text">{{ description }}</text>
+        </slot>
+      </view>
+
+      <view class="nv-action-sheet__content">
+        <view
+          v-for="(item, index) in actions"
+          :key="index"
+          class="nv-action-sheet__item"
+          :class="[
+            index > 0 ? 'nv-action-sheet__item--border' : '',
+            item.disabled ? 'nv-action-sheet__item--disabled' : '',
+            item.loading ? 'nv-action-sheet__item--loading' : '',
+            item.className || ''
+          ]"
+          :hover-class="item.disabled || item.loading ? '' : 'nv-action-sheet__item--active'"
+          @click="onSelect(item, index)"
+        >
+          <nv-loading v-if="item.loading" :size="18" color="#c8c9cc" />
+          <view v-else class="nv-action-sheet__item-inner">
+            <text
+              class="nv-action-sheet__name"
+              :class="[item.disabled ? 'nv-action-sheet__name--disabled' : '']"
+              :style="getActionTextStyle(item)"
+            >{{ item.name || '' }}</text>
+            <text
+              v-if="item.subname"
+              class="nv-action-sheet__subname"
+            >{{ item.subname }}</text>
+          </view>
+        </view>
+        <slot />
+      </view>
+
+      <view v-if="cancelText !== ''" class="nv-action-sheet__gap" />
+      <view
+        v-if="cancelText !== ''"
+        class="nv-action-sheet__cancel"
+        hover-class="nv-action-sheet__item--active"
+        @click="onCancel"
+      >
+        <text class="nv-action-sheet__cancel-text">{{ cancelText }}</text>
+      </view>
+    </view>
+  </nv-popup>
+</template>
+
+<script setup lang="ts">
+import { computed } from 'vue'
+import { mergeStyle, type StyleInput } from '../../common/utils/style'
+
+export interface NvActionSheetAction {
+  name?: string
+  subname?: string
+  color?: string
+  className?: string
+  loading?: boolean
+  disabled?: boolean
+  callback?: (action: NvActionSheetAction) => void
+}
+
+defineOptions({
+  name: 'NvActionSheet',
+  externalClasses: ['custom-class']
+})
+
+const props = withDefaults(
+  defineProps<{
+    show?: boolean
+    actions?: NvActionSheetAction[]
+    title?: string
+    cancelText?: string
+    description?: string
+    closeable?: boolean
+    closeIcon?: string
+    round?: boolean
+    overlay?: boolean
+    closeOnClickAction?: boolean
+    closeOnClickOverlay?: boolean
+    safeAreaInsetBottom?: boolean
+    zIndex?: number
+    customClass?: string
+    customStyle?: StyleInput
+  }>(),
+  {
+    show: false,
+    actions: () => [],
+    title: '',
+    cancelText: '',
+    description: '',
+    closeable: true,
+    closeIcon: 'cross',
+    round: true,
+    overlay: true,
+    closeOnClickAction: false,
+    closeOnClickOverlay: true,
+    safeAreaInsetBottom: true,
+    zIndex: 2000,
+    customClass: '',
+    customStyle: ''
+  }
+)
+
+const emit = defineEmits<{
+  (e: 'update:show', value: boolean): void
+  (e: 'select', action: NvActionSheetAction, index: number): void
+  (e: 'cancel'): void
+  (e: 'close'): void
+}>()
+
+const boxStyle = computed(() => mergeStyle(props.customStyle))
+
+const getActionTextStyle = (item: NvActionSheetAction) => {
+  if (item.disabled) return ''
+  return mergeStyle({ color: item.color || undefined })
+}
+
+const closeSheet = () => {
+  emit('update:show', false)
+  emit('close')
+}
+
+const onPopupUpdate = (val: boolean) => {
+  emit('update:show', val)
+  if (!val) {
+    emit('close')
+  }
+}
+
+const onClickClose = () => {
+  closeSheet()
+}
+
+const onCancel = () => {
+  emit('cancel')
+  closeSheet()
+}
+
+const onSelect = (item: NvActionSheetAction, index: number) => {
+  if (item.disabled || item.loading) return
+  if (item.callback) {
+    item.callback(item)
+  }
+  emit('select', item, index)
+  if (props.closeOnClickAction) {
+    closeSheet()
+  }
+}
+</script>
+
+<style lang="scss">
+.nv-action-sheet {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  background-color: var(--nv-background-2, #ffffff);
+  overflow: hidden;
+}
+
+.nv-action-sheet__header {
+  position: relative;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  height: 48px;
+  padding: 0 44px;
+}
+
+.nv-action-sheet__title {
+  font-size: 16px;
+  line-height: 22px;
+  font-weight: 600;
+  color: var(--nv-text-color, #323233);
+  text-align: center;
+}
+
+.nv-action-sheet__close {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 48px;
+  height: 48px;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+}
+
+.nv-action-sheet__description {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  padding: 16px 16px;
+  border-bottom-width: 0.5px;
+  border-bottom-style: solid;
+  border-bottom-color: var(--nv-border-color, #ebedf0);
+}
+
+.nv-action-sheet__description-text {
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--nv-text-color-3, #969799);
+  text-align: center;
+}
+
+.nv-action-sheet__content {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+}
+
+.nv-action-sheet__item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: 50px;
+  padding: 14px 16px;
+  background-color: var(--nv-background-2, #ffffff);
+  box-sizing: border-box;
+}
+
+.nv-action-sheet__item--border {
+  border-top-width: 0.5px;
+  border-top-style: solid;
+  border-top-color: var(--nv-border-color, #ebedf0);
+}
+
+.nv-action-sheet__item--active {
+  background-color: var(--nv-active-color, #f2f3f5);
+}
+
+.nv-action-sheet__item--disabled {
+  opacity: 0.6;
+}
+
+.nv-action-sheet__item--loading {
+  opacity: 0.8;
+}
+
+.nv-action-sheet__item-inner {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+
+.nv-action-sheet__name {
+  font-size: 16px;
+  line-height: 22px;
+  color: var(--nv-text-color, #323233);
+  text-align: center;
+}
+
+.nv-action-sheet__name--disabled {
+  color: var(--nv-text-color-3, #c8c9cc);
+}
+
+.nv-action-sheet__subname {
+  margin-top: 6px;
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--nv-text-color-3, #969799);
+  text-align: center;
+}
+
+.nv-action-sheet__gap {
+  width: 100%;
+  height: 8px;
+  background-color: var(--nv-background, #f7f8fa);
+}
+
+.nv-action-sheet__cancel {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 50px;
+  background-color: var(--nv-background-2, #ffffff);
+}
+
+.nv-action-sheet__cancel-text {
+  font-size: 16px;
+  line-height: 22px;
+  color: var(--nv-text-color-2, #646566);
+  text-align: center;
+}
+</style>

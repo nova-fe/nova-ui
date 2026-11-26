@@ -1,0 +1,171 @@
+<template>
+  <view
+    class="nv-watermark"
+    :class="[fullPage ? 'nv-watermark--full' : 'nv-watermark--local', customClass]"
+    :style="rootStyle"
+  >
+    <view class="nv-watermark__grid">
+      <view
+        v-for="rowIdx in rowCount"
+        :key="rowIdx"
+        class="nv-watermark__row"
+      >
+        <view
+          v-for="colIdx in colCount"
+          :key="colIdx"
+          class="nv-watermark__cell"
+          :style="cellStyle"
+        >
+          <view class="nv-watermark__item" :style="itemStyle">
+            <text
+              v-for="(line, lineIdx) in contentLines"
+              :key="lineIdx"
+              class="nv-watermark__text"
+              :style="textStyle"
+            >{{ line }}</text>
+          </view>
+        </view>
+      </view>
+    </view>
+  </view>
+</template>
+
+<script setup lang="ts">
+import { computed } from 'vue'
+import { mergeStyle, type StyleInput } from '../../common/utils/style'
+
+defineOptions({
+  name: 'NvWatermark',
+  externalClasses: ['custom-class']
+})
+
+const props = withDefaults(
+  defineProps<{
+    content?: string | string[]
+    width?: number
+    height?: number
+    zIndex?: number
+    rotate?: number
+    opacity?: number
+    fullPage?: boolean
+    textColor?: string
+    gapX?: number
+    gapY?: number
+    customClass?: string
+    customStyle?: StyleInput
+  }>(),
+  {
+    content: '',
+    width: 100,
+    height: 100,
+    zIndex: 100,
+    rotate: -22,
+    opacity: 0.12,
+    fullPage: false,
+    textColor: '#969799',
+    gapX: 24,
+    gapY: 24,
+    customClass: '',
+    customStyle: ''
+  }
+)
+
+const contentLines = computed<string[]>(() => {
+  if (Array.isArray(props.content)) {
+    return props.content.filter((line) => Boolean(line))
+  }
+  return props.content ? [props.content] : []
+})
+
+const cellWidth = computed(() => Math.max(40, Number(props.width) || 100) + Math.max(0, Number(props.gapX) || 0))
+const cellHeight = computed(() => Math.max(40, Number(props.height) || 100) + Math.max(0, Number(props.gapY) || 0))
+
+const colCount = computed(() => Math.max(4, Math.ceil(640 / cellWidth.value)))
+const rowCount = computed(() => Math.max(6, Math.ceil((props.fullPage ? 1200 : 720) / cellHeight.value)))
+
+const rootStyle = computed(() =>
+  mergeStyle(
+    {
+      zIndex: props.zIndex,
+      opacity: props.opacity
+    },
+    props.customStyle
+  )
+)
+
+const cellStyle = computed(() =>
+  mergeStyle({
+    width: `${cellWidth.value}px`,
+    height: `${cellHeight.value}px`
+  })
+)
+
+const itemStyle = computed(() =>
+  mergeStyle({
+    transform: `rotate(${props.rotate}deg)`
+  })
+)
+
+const textStyle = computed(() =>
+  mergeStyle({
+    color: props.textColor || '#969799'
+  })
+)
+</script>
+
+<style lang="scss">
+.nv-watermark {
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  overflow: hidden;
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+}
+
+.nv-watermark--full {
+  position: fixed;
+}
+
+.nv-watermark--local {
+  position: absolute;
+}
+
+.nv-watermark__grid {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+}
+
+.nv-watermark__row {
+  display: flex;
+  flex-direction: row;
+  flex-shrink: 0;
+}
+
+.nv-watermark__cell {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  overflow: hidden;
+}
+
+.nv-watermark__item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+
+.nv-watermark__text {
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--nv-text-color-2, #969799);
+  text-align: center;
+}
+</style>

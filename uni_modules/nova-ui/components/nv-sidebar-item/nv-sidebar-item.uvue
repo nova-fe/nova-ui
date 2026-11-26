@@ -1,0 +1,151 @@
+<template>
+  <view
+    class="nv-sidebar-item"
+    :class="rootClasses"
+    :style="rootStyle"
+    :hover-class="!disabled && !isActive ? 'nv-sidebar-item--hover' : ''"
+    :hover-stay-time="80"
+    @click="onClick"
+  >
+    <view v-if="isActive" class="nv-sidebar-item__indicator" />
+    <view class="nv-sidebar-item__text-wrap">
+      <nv-badge :dot="dot" :content="badge">
+        <slot name="title">
+          <slot>
+            <text
+              class="nv-sidebar-item__text"
+              :class="textClasses"
+            >{{ title }}</text>
+          </slot>
+        </slot>
+      </nv-badge>
+    </view>
+  </view>
+</template>
+
+<script setup lang="ts">
+import { computed } from 'vue'
+import { useParent } from '../../common/composables/useRelation'
+import { mergeStyle, type Numeric, type StyleInput } from '../../common/utils/style'
+import { SIDEBAR_KEY } from '../nv-sidebar/context'
+
+defineOptions({
+  name: 'NvSidebarItem',
+  externalClasses: ['custom-class']
+})
+
+const props = withDefaults(
+  defineProps<{
+    title?: string
+    dot?: boolean
+    badge?: Numeric
+    disabled?: boolean
+    customClass?: string
+    customStyle?: StyleInput
+  }>(),
+  {
+    title: '',
+    dot: false,
+    badge: undefined,
+    disabled: false,
+    customClass: '',
+    customStyle: ''
+  }
+)
+
+const emit = defineEmits<{
+  (e: 'click', index: number): void
+}>()
+
+const { parent, index } = useParent(SIDEBAR_KEY)
+
+const isActive = computed(() => {
+  if (!parent || index.value === -1) return false
+  return Number(parent.props.getActive()) === index.value
+})
+
+const rootClasses = computed(() => {
+  const list: string[] = []
+  if (isActive.value) list.push('nv-sidebar-item--active')
+  if (props.disabled) list.push('nv-sidebar-item--disabled')
+  if (props.customClass) list.push(props.customClass)
+  return list
+})
+
+const textClasses = computed(() => {
+  const list: string[] = []
+  if (isActive.value) list.push('nv-sidebar-item__text--active')
+  if (props.disabled) list.push('nv-sidebar-item__text--disabled')
+  return list
+})
+
+const rootStyle = computed(() => mergeStyle(props.customStyle))
+
+const onClick = () => {
+  if (props.disabled) return
+  emit('click', index.value)
+  if (parent && index.value !== -1) {
+    parent.props.setActive(index.value)
+  }
+}
+</script>
+
+<style lang="scss">
+.nv-sidebar-item {
+  position: relative;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  padding: 20px 12px;
+  box-sizing: border-box;
+  background-color: var(--nv-background, #f7f8fa);
+  overflow: visible;
+}
+
+.nv-sidebar-item--active {
+  background-color: var(--nv-background-2, #ffffff);
+}
+
+.nv-sidebar-item--hover {
+  background-color: var(--nv-active-color, #f2f3f5);
+}
+
+.nv-sidebar-item--disabled {
+  opacity: 0.6;
+}
+
+.nv-sidebar-item__indicator {
+  position: absolute;
+  top: 50%;
+  left: 0;
+  width: 4px;
+  height: 16px;
+  transform: translateY(-50%);
+  background-color: var(--nv-danger-color, #ee0a24);
+  border-top-right-radius: 2px;
+  border-bottom-right-radius: 2px;
+}
+
+.nv-sidebar-item__text-wrap {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  flex: 1;
+  overflow: visible;
+}
+
+.nv-sidebar-item__text {
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--nv-text-color, #323233);
+}
+
+.nv-sidebar-item__text--active {
+  font-weight: 500;
+  color: var(--nv-text-color, #323233);
+}
+
+.nv-sidebar-item__text--disabled {
+  color: var(--nv-text-color-3, #c8c9cc);
+}
+</style>

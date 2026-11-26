@@ -1,0 +1,200 @@
+<template>
+  <view
+    v-if="show"
+    class="nv-toast-stage"
+    :class="[
+      `nv-toast-stage--${position}`,
+      forbidClick ? 'nv-toast-stage--forbid' : ''
+    ]"
+    :style="stageStyle"
+  >
+    <view
+      class="nv-toast"
+      :class="[hasIcon ? 'nv-toast--with-icon' : 'nv-toast--text', customClass]"
+      :style="boxStyle"
+    >
+      <nv-loading
+        v-if="type === 'loading'"
+        :size="28"
+        color="#ffffff"
+        custom-class="nv-toast__icon"
+      />
+      <nv-icon
+        v-else-if="resolvedIcon"
+        :name="resolvedIcon"
+        :size="32"
+        color="#ffffff"
+        custom-class="nv-toast__icon"
+      />
+      <text
+        v-if="message !== ''"
+        class="nv-toast__text"
+        :class="[hasIcon ? 'nv-toast__text--with-icon' : '']"
+      >{{ message }}</text>
+    </view>
+  </view>
+</template>
+
+<script setup lang="ts">
+import { computed, onBeforeUnmount, watch } from 'vue'
+import type { NvToastPosition, NvToastType } from '../../common/portal/registry'
+import { mergeStyle, type Numeric, type StyleInput } from '../../common/utils/style'
+
+defineOptions({
+  name: 'NvToast',
+  externalClasses: ['custom-class']
+})
+
+const props = withDefaults(
+  defineProps<{
+    show?: boolean
+    type?: NvToastType
+    message?: Numeric
+    position?: NvToastPosition
+    duration?: number
+    forbidClick?: boolean
+    icon?: string
+    zIndex?: number
+    customClass?: string
+    customStyle?: StyleInput
+  }>(),
+  {
+    show: false,
+    type: 'text',
+    message: '',
+    position: 'middle',
+    duration: 2000,
+    forbidClick: false,
+    icon: '',
+    zIndex: 3000,
+    customClass: '',
+    customStyle: ''
+  }
+)
+
+const emit = defineEmits<{
+  (e: 'update:show', value: boolean): void
+  (e: 'close'): void
+}>()
+
+let timer: ReturnType<typeof setTimeout> | null = null
+
+const clearTimer = () => {
+  if (timer) {
+    clearTimeout(timer)
+    timer = null
+  }
+}
+
+const scheduleAutoClose = () => {
+  clearTimer()
+  if (props.show && props.duration > 0) {
+    timer = setTimeout(() => {
+      emit('update:show', false)
+      emit('close')
+    }, props.duration)
+  }
+}
+
+watch(
+  () => [props.show, props.duration, props.message, props.type],
+  () => {
+    if (props.show) {
+      scheduleAutoClose()
+    } else {
+      clearTimer()
+    }
+  },
+  { immediate: true }
+)
+
+onBeforeUnmount(() => {
+  clearTimer()
+})
+
+const resolvedIcon = computed(() => {
+  if (props.icon) return props.icon
+  if (props.type === 'success') return 'success'
+  if (props.type === 'fail') return 'fail'
+  return ''
+})
+
+const hasIcon = computed(() => props.type === 'loading' || resolvedIcon.value !== '')
+
+const stageStyle = computed(() =>
+  mergeStyle({
+    zIndex: props.zIndex
+  })
+)
+
+const boxStyle = computed(() => mergeStyle(props.customStyle))
+</script>
+
+<style lang="scss">
+.nv-toast-stage {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  pointer-events: none;
+}
+
+.nv-toast-stage--forbid {
+  pointer-events: auto;
+}
+
+.nv-toast-stage--top {
+  justify-content: flex-start;
+  padding-top: 80px;
+}
+
+.nv-toast-stage--middle {
+  justify-content: center;
+}
+
+.nv-toast-stage--bottom {
+  justify-content: flex-end;
+  padding-bottom: 80px;
+}
+
+.nv-toast {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--nv-radius-lg, 8px);
+  background-color: var(--nv-toast-background, rgba(0, 0, 0, 0.72));
+  max-width: 260px;
+  box-sizing: border-box;
+}
+
+.nv-toast--text {
+  padding: 8px 14px;
+  min-width: 96px;
+}
+
+.nv-toast--with-icon {
+  padding: 16px;
+  min-width: 108px;
+  min-height: 108px;
+}
+
+.nv-toast__icon {
+  margin-bottom: 8px;
+}
+
+.nv-toast__text {
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--nv-toast-text-color, #ffffff);
+  text-align: center;
+}
+
+.nv-toast__text--with-icon {
+  margin-top: 4px;
+}
+</style>

@@ -1,0 +1,88 @@
+<template>
+  <view class="nv-skeleton-paragraph" :class="[customClass]" :style="rootStyle">
+    <view
+      v-for="(width, idx) in rowWidths"
+      :key="idx"
+      class="nv-skeleton-paragraph__row"
+      :class="[
+        idx > 0 ? 'nv-skeleton-paragraph__row--spaced' : '',
+        round ? 'nv-skeleton-paragraph__row--round' : ''
+      ]"
+      :style="getRowStyle(width)"
+    />
+  </view>
+</template>
+
+<script setup lang="ts">
+import { computed } from 'vue'
+import { addUnit, mergeStyle, type Numeric, type StyleInput } from '../../common/utils/style'
+
+defineOptions({
+  name: 'NvSkeletonParagraph',
+  externalClasses: ['custom-class']
+})
+
+const props = withDefaults(
+  defineProps<{
+    row?: number
+    rowWidth?: Numeric | Numeric[]
+    round?: boolean
+    customClass?: string
+    customStyle?: StyleInput
+  }>(),
+  {
+    row: 3,
+    rowWidth: '100%',
+    round: false,
+    customClass: '',
+    customStyle: ''
+  }
+)
+
+const rowWidths = computed<string[]>(() => {
+  const count = Math.max(0, Math.floor(props.row))
+  const list: string[] = []
+  for (let i = 0; i < count; i += 1) {
+    if (Array.isArray(props.rowWidth)) {
+      const val = props.rowWidth[i]
+      list.push(val !== undefined ? addUnit(val) || '100%' : '100%')
+    } else if (props.rowWidth === '100%' && count > 1 && i === count - 1) {
+      list.push('60%')
+    } else {
+      list.push(addUnit(props.rowWidth) || '100%')
+    }
+  }
+  return list
+})
+
+const rootStyle = computed(() => mergeStyle(props.customStyle))
+
+const getRowStyle = (width: string) =>
+  mergeStyle({
+    width
+  })
+</script>
+
+<style lang="scss">
+.nv-skeleton-paragraph {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+}
+
+.nv-skeleton-paragraph__row {
+  display: flex;
+  flex-direction: row;
+  height: 16px;
+  border-radius: 2px;
+  background-color: var(--nv-active-color, #f2f3f5);
+}
+
+.nv-skeleton-paragraph__row--spaced {
+  margin-top: 12px;
+}
+
+.nv-skeleton-paragraph__row--round {
+  border-radius: 999px;
+}
+</style>

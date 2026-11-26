@@ -1,0 +1,42 @@
+{
+  "id": "nova-ui",
+  "displayName": "Nova UI",
+  "version": "0.1.0",
+  "description": "参考 Vant 4 设计的 uni-app x 蒸汽模式全端 UI 组件库（Android / iOS / Web / 微信小程序 / 支付宝小程序）",
+  "keywords": [
+    "uni-app-x",
+    "vapor",
+    "ui",
+    "vant",
+    "nova-ui",
+    "easycom"
+  ],
+  "dcloudext": {
+    "category": [
+      "前端组件",
+      "通用组件"
+    ],
+    "type": "component-vue"
+  },
+  "uni_modules": {
+    "dependencies": [],
+    "encrypt": [],
+    "platforms": {
+      "cloud": {
+        "tcb": "y",
+        "aliyun": "y"
+      },
+      "client": {
+        "App": {
+          "app-android": "y",
+          "app-ios": "y",
+          "app-harmony": "y"
+        },
+        "H5-mobile": "y",
+        "H5-pc": "y",
+        "MP-WEIXIN": "y",
+        "MP-ALIPAY": "y"
+      }
+    }
+  }
+}

@@ -1,0 +1,284 @@
+<template>
+  <view v-if="show" class="nv-popup-root" :style="rootWrapStyle">
+    <nv-overlay
+      v-if="overlay"
+      :show="show"
+      :z-index="zIndex"
+      :custom-style="overlayStyle"
+      @click="onClickOverlay"
+    />
+    <view
+      class="nv-popup-stage"
+      :class="[`nv-popup-stage--${position}`]"
+      :style="stageStyle"
+      @click="onClickStage"
+    >
+      <view
+        class="nv-popup"
+        :class="popupClasses"
+        :style="popupStyle"
+        @click.stop
+      >
+        <slot />
+        <view
+          v-if="closeable"
+          class="nv-popup__close"
+          :class="[`nv-popup__close--${closeIconPosition}`]"
+          @click.stop="onClose"
+        >
+          <nv-icon :name="closeIcon" :size="18" color="#969799" />
+        </view>
+      </view>
+    </view>
+  </view>
+</template>
+
+<script setup lang="ts">
+import { computed, watch } from 'vue'
+import { mergeStyle, type StyleInput } from '../../common/utils/style'
+
+export type NvPopupPosition = 'center' | 'top' | 'bottom' | 'left' | 'right'
+export type NvPopupClosePosition = 'top-right' | 'top-left' | 'bottom-right' | 'bottom-left'
+
+defineOptions({
+  name: 'NvPopup',
+  externalClasses: ['custom-class']
+})
+
+const props = withDefaults(
+  defineProps<{
+    show?: boolean
+    position?: NvPopupPosition
+    overlay?: boolean
+    round?: boolean
+    closeable?: boolean
+    closeIcon?: string
+    closeIconPosition?: NvPopupClosePosition
+    closeOnClickOverlay?: boolean
+    safeAreaInsetTop?: boolean
+    safeAreaInsetBottom?: boolean
+    zIndex?: number
+    overlayStyle?: StyleInput
+    customClass?: string
+    customStyle?: StyleInput
+  }>(),
+  {
+    show: false,
+    position: 'center',
+    overlay: true,
+    round: false,
+    closeable: false,
+    closeIcon: 'cross',
+    closeIconPosition: 'top-right',
+    closeOnClickOverlay: true,
+    safeAreaInsetTop: false,
+    safeAreaInsetBottom: true,
+    zIndex: 2000,
+    overlayStyle: '',
+    customClass: '',
+    customStyle: ''
+  }
+)
+
+const emit = defineEmits<{
+  (e: 'update:show', value: boolean): void
+  (e: 'open'): void
+  (e: 'close'): void
+  (e: 'click-overlay', event: unknown): void
+}>()
+
+watch(
+  () => props.show,
+  (val) => {
+    if (val) {
+      emit('open')
+    } else {
+      emit('close')
+    }
+  }
+)
+
+const rootWrapStyle = computed(() =>
+  mergeStyle({
+    zIndex: props.zIndex
+  })
+)
+
+const stageStyle = computed(() =>
+  mergeStyle({
+    zIndex: props.zIndex + 1
+  })
+)
+
+const popupClasses = computed(() => {
+  const list: string[] = [`nv-popup--${props.position}`]
+  if (props.round) {
+    list.push(`nv-popup--round-${props.position}`)
+  }
+  if (props.safeAreaInsetTop) list.push('nv-popup--safe-top')
+  if (props.safeAreaInsetBottom && props.position === 'bottom') {
+    list.push('nv-popup--safe-bottom')
+  }
+  if (props.customClass) list.push(props.customClass)
+  return list
+})
+
+const popupStyle = computed(() => mergeStyle(props.customStyle))
+
+const onClose = () => {
+  emit('update:show', false)
+}
+
+const onClickOverlay = (event: unknown) => {
+  emit('click-overlay', event)
+  if (props.closeOnClickOverlay) {
+    emit('update:show', false)
+  }
+}
+
+const onClickStage = (event: unknown) => {
+  if (props.overlay && props.closeOnClickOverlay) {
+    emit('click-overlay', event)
+    emit('update:show', false)
+  }
+}
+</script>
+
+<style lang="scss">
+.nv-popup-root {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+}
+
+.nv-popup-stage {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.nv-popup-stage--center {
+  align-items: center;
+  justify-content: center;
+}
+
+.nv-popup-stage--top {
+  align-items: stretch;
+  justify-content: flex-start;
+}
+
+.nv-popup-stage--bottom {
+  align-items: stretch;
+  justify-content: flex-end;
+}
+
+.nv-popup-stage--left {
+  flex-direction: row;
+  align-items: stretch;
+  justify-content: flex-start;
+}
+
+.nv-popup-stage--right {
+  flex-direction: row;
+  align-items: stretch;
+  justify-content: flex-end;
+}
+
+.nv-popup {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  background-color: var(--nv-popup-background, #ffffff);
+  overflow: hidden;
+  box-sizing: border-box;
+}
+
+.nv-popup--center {
+  max-width: 340px;
+}
+
+.nv-popup--top {
+  width: 100%;
+}
+
+.nv-popup--bottom {
+  width: 100%;
+}
+
+.nv-popup--left {
+  height: 100%;
+}
+
+.nv-popup--right {
+  height: 100%;
+}
+
+.nv-popup--round-center {
+  border-radius: 16px;
+}
+
+.nv-popup--round-bottom {
+  border-top-left-radius: 16px;
+  border-top-right-radius: 16px;
+}
+
+.nv-popup--round-top {
+  border-bottom-left-radius: 16px;
+  border-bottom-right-radius: 16px;
+}
+
+.nv-popup--round-left {
+  border-top-right-radius: 16px;
+  border-bottom-right-radius: 16px;
+}
+
+.nv-popup--round-right {
+  border-top-left-radius: 16px;
+  border-bottom-left-radius: 16px;
+}
+
+.nv-popup--safe-top {
+  padding-top: var(--uni-safe-area-inset-top, 0px);
+}
+
+.nv-popup--safe-bottom {
+  padding-bottom: var(--uni-safe-area-inset-bottom, 0px);
+}
+
+.nv-popup__close {
+  position: absolute;
+  width: 28px;
+  height: 28px;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  z-index: 3;
+}
+
+.nv-popup__close--top-right {
+  top: 12px;
+  right: 12px;
+}
+
+.nv-popup__close--top-left {
+  top: 12px;
+  left: 12px;
+}
+
+.nv-popup__close--bottom-right {
+  bottom: 12px;
+  right: 12px;
+}
+
+.nv-popup__close--bottom-left {
+  bottom: 12px;
+  left: 12px;
+}
+</style>

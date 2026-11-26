@@ -1,0 +1,276 @@
+<template>
+  <nv-picker
+    ref="pickerRef"
+    :model-value="currentValues"
+    :columns="columns"
+    :title="title"
+    :confirm-button-text="confirmButtonText"
+    :cancel-button-text="cancelButtonText"
+    :toolbar-position="toolbarPosition"
+    :show-toolbar="showToolbar"
+    :loading="loading"
+    :readonly="readonly"
+    :option-height="optionHeight"
+    :visible-option-num="visibleOptionNum"
+    :custom-class="customClass"
+    :custom-style="customStyle"
+    @update:model-value="onUpdateModelValue"
+    @change="onChange"
+    @confirm="onConfirm"
+    @cancel="onCancel"
+  />
+</template>
+
+<script setup lang="ts">
+import { computed, ref, watch } from 'vue'
+import type { Numeric, StyleInput } from '../../common/utils/style'
+import type {
+  NvPickerChangeEvent,
+  NvPickerColumn,
+  NvPickerConfirmEvent,
+  NvPickerOption
+} from '../nv-picker/context'
+import type { NvPickerToolbarPosition } from '../nv-picker/nv-picker.uvue'
+
+export type NvDatePickerColumnType = 'year' | 'month' | 'day'
+export type NvDatePickerDateInput = Date | number | string
+export type NvDatePickerFormatter = (
+  type: NvDatePickerColumnType,
+  option: NvPickerOption
+) => NvPickerOption
+export type NvDatePickerFilter = (
+  type: NvDatePickerColumnType,
+  options: NvPickerOption[]
+) => NvPickerOption[]
+
+defineOptions({
+  name: 'NvDatePicker',
+  externalClasses: ['custom-class']
+})
+
+const currentYearNow = new Date().getFullYear()
+
+const props = withDefaults(
+  defineProps<{
+    modelValue?: string[]
+    columnsType?: NvDatePickerColumnType[]
+    minDate?: NvDatePickerDateInput
+    maxDate?: NvDatePickerDateInput
+    title?: string
+    confirmButtonText?: string
+    cancelButtonText?: string
+    toolbarPosition?: NvPickerToolbarPosition
+    showToolbar?: boolean
+    loading?: boolean
+    readonly?: boolean
+    optionHeight?: number
+    visibleOptionNum?: number
+    formatter?: NvDatePickerFormatter
+    filter?: NvDatePickerFilter
+    customClass?: string
+    customStyle?: StyleInput
+  }>(),
+  {
+    modelValue: () => [],
+    columnsType: () => ['year', 'month', 'day'],
+    minDate: undefined,
+    maxDate: undefined,
+    title: '',
+    confirmButtonText: '确认',
+    cancelButtonText: '取消',
+    toolbarPosition: 'top',
+    showToolbar: true,
+    loading: false,
+    readonly: false,
+    optionHeight: 44,
+    visibleOptionNum: 5,
+    formatter: undefined,
+    filter: undefined,
+    customClass: '',
+    customStyle: ''
+  }
+)
+
+const emit = defineEmits<{
+  (e: 'update:modelValue', value: string[]): void
+  (e: 'confirm', payload: NvPickerConfirmEvent): void
+  (e: 'cancel', payload: NvPickerConfirmEvent): void
+  (e: 'change', payload: NvPickerChangeEvent): void
+}>()
+
+const padZero = (num: number, len = 2): string => String(num).padStart(len, '0')
+
+const parseDate = (input: NvDatePickerDateInput | undefined, fallback: Date): Date => {
+  if (input === undefined || input === null || input === '') return fallback
+  if (input instanceof Date) {
+    return Number.isNaN(input.getTime()) ? fallback : input
+  }
+  if (typeof input === 'number') {
+    const d = new Date(input)
+    return Number.isNaN(d.getTime()) ? fallback : d
+  }
+  const d = new Date(String(input).replace(/-/g, '/'))
+  return Number.isNaN(d.getTime()) ? fallback : d
+}
+
+const resolvedMinDate = computed<Date>(() =>
+  parseDate(props.minDate, new Date(currentYearNow - 10, 0, 1))
+)
+
+const resolvedMaxDate = computed<Date>(() =>
+  parseDate(props.maxDate, new Date(currentYearNow + 10, 11, 31))
+)
+
+const getMonthEndDay = (year: number, month: number): number => {
+  return new Date(year, month, 0).getDate()
+}
+
+const clampNumber = (val: number, min: number, max: number): number => {
+  if (val < min) return min
+  if (val > max) return max
+  return val
+}
+
+const getValueByType = (values: string[], type: NvDatePickerColumnType): number => {
+  const idx = props.columnsType.indexOf(type)
+  if (idx !== -1 && values[idx] !== undefined && values[idx] !== '') {
+    const parsed = Number(values[idx])
+    if (!Number.isNaN(parsed)) return parsed
+  }
+  if (type === 'year') return resolvedMinDate.value.getFullYear()
+  if (type === 'month') return resolvedMinDate.value.getMonth() + 1
+  return resolvedMinDate.value.getDate()
+}
+
+const normalizeValues = (rawValues: string[]): string[] => {
+  const minD = resolvedMinDate.value
+  const maxD = resolvedMaxDate.value
+
+  const minYear = minD.getFullYear()
+  const maxYear = maxD.getFullYear()
+  const year = clampNumber(getValueByType(rawValues, 'year'), minYear, maxYear)
+
+  const minMonth = year === minYear ? minD.getMonth() + 1 : 1
+  const maxMonth = year === maxYear ? maxD.getMonth() + 1 : 12
+  const month = clampNumber(getValueByType(rawValues, 'month'), minMonth, maxMonth)
+
+  const minDay = year === minYear && month === minMonth ? minD.getDate() : 1
+  const monthEnd = getMonthEndDay(year, month)
+  const maxDay =
+    year === maxYear && month === maxMonth ? Math.min(maxD.getDate(), monthEnd) : monthEnd
+  const day = clampNumber(getValueByType(rawValues, 'day'), minDay, maxDay)
+
+  return props.columnsType.map((type) => {
+    if (type === 'year') return String(year)
+    if (type === 'month') return padZero(month)
+    return padZero(day)
+  })
+}
+
+const currentValues = ref<string[]>(normalizeValues(props.modelValue || []))
+
+watch(
+  () => [props.modelValue, props.columnsType, props.minDate, props.maxDate],
+  () => {
+    const next = normalizeValues(
+      props.modelValue && props.modelValue.length > 0 ? props.modelValue : currentValues.value
+    )
+    const isSame =
+      next.length === currentValues.value.length &&
+      next.every((v, idx) => v === currentValues.value[idx])
+    if (!isSame) {
+      currentValues.value = next
+    }
+  },
+  { immediate: true, deep: true }
+)
+
+const buildRangeOptions = (
+  type: NvDatePickerColumnType,
+  start: number,
+  end: number
+): NvPickerOption[] => {
+  const padLen = type === 'year' ? 4 : 2
+  let list: NvPickerOption[] = []
+  for (let i = start; i <= end; i += 1) {
+    const strVal = padZero(i, padLen)
+    let opt: NvPickerOption = {
+      text: strVal,
+      value: strVal
+    }
+    if (props.formatter) {
+      opt = props.formatter(type, opt)
+    }
+    list.push(opt)
+  }
+  if (props.filter) {
+    list = props.filter(type, list)
+  }
+  return list
+}
+
+const columns = computed<NvPickerColumn[]>(() => {
+  const minD = resolvedMinDate.value
+  const maxD = resolvedMaxDate.value
+  const minYear = minD.getFullYear()
+  const maxYear = maxD.getFullYear()
+
+  const curYear = clampNumber(getValueByType(currentValues.value, 'year'), minYear, maxYear)
+  const minMonth = curYear === minYear ? minD.getMonth() + 1 : 1
+  const maxMonth = curYear === maxYear ? maxD.getMonth() + 1 : 12
+  const curMonth = clampNumber(getValueByType(currentValues.value, 'month'), minMonth, maxMonth)
+
+  const minDay = curYear === minYear && curMonth === minMonth ? minD.getDate() : 1
+  const monthEnd = getMonthEndDay(curYear, curMonth)
+  const maxDay =
+    curYear === maxYear && curMonth === maxMonth ? Math.min(maxD.getDate(), monthEnd) : monthEnd
+
+  return props.columnsType.map((type) => {
+    if (type === 'year') {
+      return buildRangeOptions('year', minYear, maxYear)
+    }
+    if (type === 'month') {
+      return buildRangeOptions('month', minMonth, maxMonth)
+    }
+    return buildRangeOptions('day', minDay, maxDay)
+  })
+})
+
+const onUpdateModelValue = (vals: Numeric[]) => {
+  const strVals = vals.map((v) => String(v))
+  const normalized = normalizeValues(strVals)
+  currentValues.value = normalized
+  emit('update:modelValue', normalized)
+}
+
+const onChange = (payload: NvPickerChangeEvent) => {
+  const normalized = normalizeValues(payload.selectedValues.map((v) => String(v)))
+  currentValues.value = normalized
+  emit('change', {
+    ...payload,
+    selectedValues: normalized
+  })
+}
+
+const onConfirm = (payload: NvPickerConfirmEvent) => {
+  const normalized = normalizeValues(payload.selectedValues.map((v) => String(v)))
+  currentValues.value = normalized
+  emit('confirm', {
+    ...payload,
+    selectedValues: normalized
+  })
+}
+
+const onCancel = (payload: NvPickerConfirmEvent) => {
+  emit('cancel', payload)
+}
+
+const pickerRef = ref<{ confirm: () => NvPickerConfirmEvent } | null>(null)
+
+defineExpose({
+  confirm: () => pickerRef.value?.confirm()
+})
+</script>
+
+<style lang="scss">
+</style>

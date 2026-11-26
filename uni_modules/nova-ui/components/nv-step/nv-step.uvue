@@ -1,0 +1,263 @@
+<template>
+  <view
+    v-if="direction === 'horizontal'"
+    class="nv-step-h"
+    :class="[isLast ? 'nv-step-h--last' : '', customClass]"
+    :style="rootStyle"
+    @click="onClick"
+  >
+    <view class="nv-step-h__title">
+      <slot />
+    </view>
+
+    <view class="nv-step-h__track">
+      <view class="nv-step-h__node">
+        <slot v-if="status === 'process'" name="active-icon">
+          <nv-icon
+            v-if="activeIcon"
+            :name="activeIcon"
+            :size="14"
+            :color="activeColor"
+          />
+          <view v-else class="nv-step__dot" :style="dotStyle" />
+        </slot>
+        <slot v-else-if="status === 'finish'" name="finish-icon">
+          <nv-icon
+            v-if="finishIcon"
+            :name="finishIcon"
+            :size="14"
+            :color="activeColor"
+          />
+          <view v-else class="nv-step__dot" :style="dotStyle" />
+        </slot>
+        <slot v-else name="inactive-icon">
+          <nv-icon
+            v-if="inactiveIcon"
+            :name="inactiveIcon"
+            :size="14"
+            :color="inactiveColor"
+          />
+          <view v-else class="nv-step__dot" :style="dotStyle" />
+        </slot>
+      </view>
+
+      <view
+        v-if="!isLast"
+        class="nv-step-h__line"
+        :style="lineStyle"
+      />
+    </view>
+  </view>
+
+  <view
+    v-else
+    class="nv-step-v"
+    :class="[customClass]"
+    :style="rootStyle"
+    @click="onClick"
+  >
+    <view class="nv-step-v__rail">
+      <view class="nv-step-v__node">
+        <slot v-if="status === 'process'" name="active-icon">
+          <nv-icon
+            v-if="activeIcon"
+            :name="activeIcon"
+            :size="14"
+            :color="activeColor"
+          />
+          <view v-else class="nv-step__dot" :style="dotStyle" />
+        </slot>
+        <slot v-else-if="status === 'finish'" name="finish-icon">
+          <nv-icon
+            v-if="finishIcon"
+            :name="finishIcon"
+            :size="14"
+            :color="activeColor"
+          />
+          <view v-else class="nv-step__dot" :style="dotStyle" />
+        </slot>
+        <slot v-else name="inactive-icon">
+          <nv-icon
+            v-if="inactiveIcon"
+            :name="inactiveIcon"
+            :size="14"
+            :color="inactiveColor"
+          />
+          <view v-else class="nv-step__dot" :style="dotStyle" />
+        </slot>
+      </view>
+      <view v-if="!isLast" class="nv-step-v__line" :style="lineStyle" />
+    </view>
+
+    <view class="nv-step-v__body" :class="[!isLast ? 'nv-step-v__body--border' : '']">
+      <slot />
+    </view>
+  </view>
+</template>
+
+<script setup lang="ts">
+import { computed } from 'vue'
+import { useParent } from '../../common/composables/useRelation'
+import { mergeStyle, type StyleInput } from '../../common/utils/style'
+import { STEPS_KEY } from '../nv-steps/context'
+
+defineOptions({
+  name: 'NvStep',
+  externalClasses: ['custom-class']
+})
+
+const props = withDefaults(
+  defineProps<{
+    customClass?: string
+    customStyle?: StyleInput
+  }>(),
+  {
+    customClass: '',
+    customStyle: ''
+  }
+)
+
+const { parent, index } = useParent(STEPS_KEY)
+
+const direction = computed(() => parent?.props.direction ?? 'horizontal')
+const activeIndex = computed(() => Number(parent?.props.active ?? 0))
+const activeColor = computed(() => parent?.props.activeColor || '#07c160')
+const inactiveColor = computed(() => parent?.props.inactiveColor || '#969799')
+const activeIcon = computed(() => parent?.props.activeIcon ?? 'checked')
+const inactiveIcon = computed(() => parent?.props.inactiveIcon ?? '')
+const finishIcon = computed(() => parent?.props.finishIcon ?? '')
+
+const status = computed<'finish' | 'process' | 'waiting'>(() => {
+  if (index.value < activeIndex.value) return 'finish'
+  if (index.value === activeIndex.value) return 'process'
+  return 'waiting'
+})
+
+const isLast = computed(() => {
+  if (!parent) return true
+  return index.value === parent.children.length - 1
+})
+
+const dotStyle = computed(() =>
+  mergeStyle({
+    backgroundColor: status.value === 'waiting' ? inactiveColor.value : activeColor.value
+  })
+)
+
+const lineStyle = computed(() =>
+  mergeStyle({
+    backgroundColor: status.value === 'finish' ? activeColor.value : '#ebedf0'
+  })
+)
+
+const rootStyle = computed(() => mergeStyle(props.customStyle))
+
+const onClick = () => {
+  if (parent && index.value !== -1) {
+    parent.onClickStep(index.value)
+  }
+}
+</script>
+
+<style lang="scss">
+.nv-step-h {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  min-width: 0;
+}
+
+.nv-step-h--last {
+  flex: 0;
+  flex-shrink: 0;
+}
+
+.nv-step-h__title {
+  margin-bottom: 8px;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+}
+
+.nv-step-h__track {
+  width: 100%;
+  height: 18px;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+}
+
+.nv-step-h__node {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+}
+
+.nv-step-h__line {
+  flex: 1;
+  height: 1px;
+  margin-left: 4px;
+  margin-right: 4px;
+  background-color: var(--nv-border-color, #ebedf0);
+}
+
+.nv-step-v {
+  display: flex;
+  flex-direction: row;
+  align-items: stretch;
+  width: 100%;
+}
+
+.nv-step-v__rail {
+  width: 24px;
+  margin-right: 8px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+.nv-step-v__node {
+  margin-top: 12px;
+  width: 16px;
+  height: 16px;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.nv-step-v__line {
+  width: 1px;
+  flex: 1;
+  margin-top: 4px;
+  background-color: var(--nv-border-color, #ebedf0);
+}
+
+.nv-step-v__body {
+  flex: 1;
+  min-width: 0;
+  padding: 10px 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.nv-step-v__body--border {
+  border-bottom-width: 0.5px;
+  border-bottom-style: solid;
+  border-bottom-color: var(--nv-border-color, #ebedf0);
+}
+
+.nv-step__dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background-color: var(--nv-text-color-2, #969799);
+}
+</style>

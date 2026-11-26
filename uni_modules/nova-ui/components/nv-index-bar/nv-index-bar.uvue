@@ -1,0 +1,259 @@
+<template>
+  <view class="nv-index-bar" :class="[customClass]" :style="rootStyle">
+    <view class="nv-index-bar__content">
+      <slot />
+    </view>
+
+    <view
+      class="nv-index-bar__sidebar"
+      :style="sidebarStyle"
+      @touchstart="onTouchStart"
+      @touchmove.stop.prevent="onTouchMove"
+    >
+      <view
+        v-for="item in resolvedIndexList"
+        :key="String(item)"
+        class="nv-index-bar__index"
+        @click.stop="onClickIndex(item)"
+      >
+        <text
+          class="nv-index-bar__index-text"
+          :class="[isIndexActive(item) ? 'nv-index-bar__index-text--active' : '']"
+          :style="getIndexTextStyle(item)"
+        >{{ item }}</text>
+      </view>
+    </view>
+  </view>
+</template>
+
+<script setup lang="ts">
+import { computed, getCurrentInstance, ref, watch } from 'vue'
+import { useChildren } from '../../common/composables/useRelation'
+import { mergeStyle, type Numeric, type StyleInput } from '../../common/utils/style'
+import { INDEX_BAR_KEY } from './context'
+
+defineOptions({
+  name: 'NvIndexBar',
+  externalClasses: ['custom-class']
+})
+
+function createDefaultIndexList(): string[] {
+  const list: string[] = []
+  for (let i = 65; i <= 90; i++) {
+    list.push(String.fromCharCode(i))
+  }
+  return list
+}
+
+const props = withDefaults(
+  defineProps<{
+    indexList?: Numeric[]
+    highlightColor?: string
+    sticky?: boolean
+    zIndex?: Numeric
+    stickyOffsetTop?: number
+    scrollTop?: number
+    customClass?: string
+    customStyle?: StyleInput
+  }>(),
+  {
+    indexList: () => [],
+    highlightColor: '',
+    sticky: true,
+    zIndex: 1,
+    stickyOffsetTop: 0,
+    scrollTop: -1,
+    customClass: '',
+    customStyle: ''
+  }
+)
+
+const emit = defineEmits<{
+  (e: 'select', index: Numeric): void
+  (e: 'change', index: Numeric): void
+}>()
+
+const resolvedIndexList = computed<Numeric[]>(() =>
+  props.indexList && props.indexList.length > 0 ? props.indexList : createDefaultIndexList()
+)
+
+const activeIndex = ref<Numeric>(resolvedIndexList.value[0] ?? 'A')
+const sidebarTop = ref(0)
+const sidebarHeight = ref(0)
+const instance = getCurrentInstance()
+
+watch(
+  resolvedIndexList,
+  (list) => {
+    if (list.length > 0 && !list.some((item) => String(item) === String(activeIndex.value))) {
+      activeIndex.value = list[0]
+    }
+  },
+  { immediate: true }
+)
+
+const { children } = useChildren(INDEX_BAR_KEY, {
+  getActiveIndex: () => activeIndex.value,
+  getHighlightColor: () => props.highlightColor,
+  getSticky: () => props.sticky,
+  getStickyOffsetTop: () => props.stickyOffsetTop,
+  getZIndex: () => props.zIndex
+})
+
+const rootStyle = computed(() => mergeStyle(props.customStyle))
+
+const sidebarStyle = computed(() =>
+  mergeStyle({
+    zIndex: Number(props.zIndex) + 1
+  })
+)
+
+const isIndexActive = (index: Numeric): boolean => String(activeIndex.value) === String(index)
+
+const getIndexTextStyle = (index: Numeric): string => {
+  if (isIndexActive(index) && props.highlightColor) {
+    return mergeStyle({ color: props.highlightColor })
+  }
+  return ''
+}
+
+const setActive = (index: Numeric, shouldEmitSelect: boolean) => {
+  const changed = String(activeIndex.value) !== String(index)
+  activeIndex.value = index
+  if (shouldEmitSelect) {
+    emit('select', index)
+  }
+  if (changed) {
+    emit('change', index)
+  }
+}
+
+const scrollTo = async (index: Numeric) => {
+  setActive(index, true)
+  const target = children.find((child) => String(child.exposed.getIndex()) === String(index))
+  if (!target) return
+  const top = await target.exposed.getTop()
+  if (top !== null) {
+    const baseScrollTop = props.scrollTop >= 0 ? props.scrollTop : 0
+    const nextTop = Math.max(0, baseScrollTop + top - props.stickyOffsetTop)
+    uni.pageScrollTo({
+      scrollTop: nextTop,
+      duration: 0
+    })
+  }
+}
+
+const onClickIndex = (index: Numeric) => {
+  scrollTo(index)
+}
+
+const measureSidebar = () => {
+  const query = instance?.proxy
+    ? uni.createSelectorQuery().in(instance.proxy)
+    : uni.createSelectorQuery()
+  query
+    .select('.nv-index-bar__sidebar')
+    .boundingClientRect((rect) => {
+      if (rect && !Array.isArray(rect)) {
+        sidebarTop.value = rect.top ?? 0
+        sidebarHeight.value = rect.height ?? 0
+      }
+    })
+    .exec()
+}
+
+const resolveTouchIndex = (event: unknown): Numeric | null => {
+  const evt = event as { touches?: Array<{ clientY?: number; pageY?: number }> }
+  const touch = evt?.touches?.[0]
+  if (!touch || sidebarHeight.value <= 0 || resolvedIndexList.value.length === 0) {
+    return null
+  }
+  const clientY = touch.clientY ?? touch.pageY ?? 0
+  const itemHeight = sidebarHeight.value / resolvedIndexList.value.length
+  const rawIdx = Math.floor((clientY - sidebarTop.value) / itemHeight)
+  const clamped = Math.min(resolvedIndexList.value.length - 1, Math.max(0, rawIdx))
+  return resolvedIndexList.value[clamped] ?? null
+}
+
+const onTouchStart = () => {
+  measureSidebar()
+}
+
+const onTouchMove = (event: unknown) => {
+  const hit = resolveTouchIndex(event)
+  if (hit !== null && String(hit) !== String(activeIndex.value)) {
+    scrollTo(hit)
+  }
+}
+
+watch(
+  () => props.scrollTop,
+  async (val) => {
+    if (val < 0 || children.length === 0) return
+    let matched: Numeric | null = null
+    for (let i = 0; i < children.length; i++) {
+      const child = children[i]
+      const top = await child.exposed.getTop()
+      if (top !== null && top <= props.stickyOffsetTop + 2) {
+        matched = child.exposed.getIndex()
+      }
+    }
+    if (matched !== null && String(matched) !== String(activeIndex.value)) {
+      setActive(matched, false)
+    }
+  }
+)
+
+defineExpose({
+  scrollTo
+})
+</script>
+
+<style lang="scss">
+.nv-index-bar {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+}
+
+.nv-index-bar__content {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+}
+
+.nv-index-bar__sidebar {
+  position: fixed;
+  top: 50%;
+  right: 0;
+  transform: translateY(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 4px 0;
+}
+
+.nv-index-bar__index {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  padding: 0 8px 0 12px;
+  height: 16px;
+}
+
+.nv-index-bar__index-text {
+  font-size: 10px;
+  line-height: 14px;
+  font-weight: 500;
+  color: var(--nv-text-color, #323233);
+  text-align: center;
+}
+
+.nv-index-bar__index-text--active {
+  color: var(--nv-primary-color, #1989fa);
+  font-weight: 700;
+}
+</style>

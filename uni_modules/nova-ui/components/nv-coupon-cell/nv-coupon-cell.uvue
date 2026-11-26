@@ -1,0 +1,114 @@
+<template>
+  <nv-cell
+    :title="title"
+    :border="border"
+    :is-link="editable"
+    :clickable="editable"
+    :custom-class="customClass"
+    :custom-style="customStyle"
+    @click="onClick"
+  >
+    <template #value>
+      <text
+        class="nv-coupon-cell__value"
+        :class="[isSelected ? 'nv-coupon-cell__value--selected' : '']"
+      >{{ displayValue }}</text>
+    </template>
+  </nv-cell>
+</template>
+
+<script setup lang="ts">
+import { computed } from 'vue'
+import { isDef, type Numeric, type StyleInput } from '../../common/utils/style'
+
+export interface NvCouponInfo {
+  id?: Numeric
+  name: string
+  condition?: string
+  startAt?: number
+  endAt?: number
+  description?: string
+  reason?: string
+  value?: number
+  valueDesc?: string
+  unitDesc?: string
+}
+
+defineOptions({
+  name: 'NvCouponCell',
+  externalClasses: ['custom-class']
+})
+
+const props = withDefaults(
+  defineProps<{
+    title?: string
+    coupons?: NvCouponInfo[]
+    chosenCoupon?: number
+    editable?: boolean
+    border?: boolean
+    currency?: string
+    customClass?: string
+    customStyle?: StyleInput
+  }>(),
+  {
+    title: '优惠券',
+    coupons: () => [],
+    chosenCoupon: -1,
+    editable: true,
+    border: true,
+    currency: '¥',
+    customClass: '',
+    customStyle: ''
+  }
+)
+
+const emit = defineEmits<{
+  (e: 'click', event: unknown): void
+}>()
+
+const selectedCoupon = computed<NvCouponInfo | undefined>(() => {
+  if (props.chosenCoupon < 0 || props.chosenCoupon >= props.coupons.length) {
+    return undefined
+  }
+  return props.coupons[props.chosenCoupon]
+})
+
+const isSelected = computed(() => Boolean(selectedCoupon.value))
+
+const displayValue = computed(() => {
+  const coupon = selectedCoupon.value
+  if (coupon) {
+    if (isDef(coupon.value)) {
+      return `-${props.currency}${(coupon.value / 100).toFixed(2)}`
+    }
+    if (coupon.valueDesc) {
+      return `-${props.currency}${coupon.valueDesc}`
+    }
+    return coupon.name
+  }
+  if (props.coupons.length > 0) {
+    return `${props.coupons.length}张可用`
+  }
+  return '无可用'
+})
+
+const onClick = (event: unknown) => {
+  if (props.editable) {
+    emit('click', event)
+  }
+}
+</script>
+
+<style lang="scss">
+.nv-coupon-cell__value {
+  font-size: 14px;
+  line-height: 24px;
+  color: var(--nv-cell-value-color, #969799);
+  text-align: right;
+}
+
+.nv-coupon-cell__value--selected {
+  color: var(--nv-danger-color, #ee0a24);
+  font-weight: 500;
+}
+</style>

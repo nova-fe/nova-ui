@@ -1,0 +1,65 @@
+/* Nova UI 静态默认 Design Tokens（参考 Vant 4 视觉规范） */
+/* 遵循 uni-app x UCSS 收敛规范：纯扁平数值/色值，无嵌套 var() */
+
+/* Palette */
+$nv-black: #000000;
+$nv-white: #ffffff;
+$nv-gray-1: #f7f8fa;
+$nv-gray-2: #f2f3f5;
+$nv-gray-3: #ebedf0;
+$nv-gray-4: #dcdee0;
+$nv-gray-5: #c8c9cc;
+$nv-gray-6: #969799;
+$nv-gray-7: #646566;
+$nv-gray-8: #323233;
+
+$nv-red: #ee0a24;
+$nv-blue: #1989fa;
+$nv-orange: #ff976a;
+$nv-orange-dark: #ed6a0c;
+$nv-orange-light: #fffbe8;
+$nv-green: #07c160;
+
+/* Semantic Colors */
+$nv-primary-color: $nv-blue;
+$nv-success-color: $nv-green;
+$nv-danger-color: $nv-red;
+$nv-warning-color: $nv-orange;
+
+$nv-text-color: $nv-gray-8;
+$nv-text-color-2: $nv-gray-6;
+$nv-text-color-3: $nv-gray-5;
+$nv-active-color: $nv-gray-2;
+$nv-active-opacity: 0.6;
+$nv-disabled-opacity: 0.5;
+$nv-background: $nv-gray-1;
+$nv-background-2: $nv-white;
+$nv-border-color: $nv-gray-3;
+
+/* Typography */
+$nv-font-size-xs: 10px;
+$nv-font-size-sm: 12px;
+$nv-font-size-md: 14px;
+$nv-font-size-lg: 16px;
+$nv-line-height-xs: 14px;
+$nv-line-height-sm: 18px;
+$nv-line-height-md: 20px;
+$nv-line-height-lg: 22px;
+
+/* Spacing */
+$nv-padding-base: 4px;
+$nv-padding-xs: 8px;
+$nv-padding-sm: 12px;
+$nv-padding-md: 16px;
+$nv-padding-lg: 24px;
+$nv-padding-xl: 32px;
+
+/* Radius */
+$nv-radius-sm: 2px;
+$nv-radius-md: 4px;
+$nv-radius-lg: 8px;
+$nv-radius-max: 999px;
+
+/* Animation */
+$nv-duration-base: 0.3s;
+$nv-duration-fast: 0.2s;

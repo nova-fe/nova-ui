@@ -1,0 +1,73 @@
+<template>
+  <view
+    class="nv-skeleton-image"
+    :class="[
+      imageShape === 'round' ? 'nv-skeleton-image--round' : 'nv-skeleton-image--square',
+      customClass
+    ]"
+    :style="rootStyle"
+  >
+    <nv-icon name="photo-o" :size="iconSize" color="#dcdee0" />
+  </view>
+</template>
+
+<script setup lang="ts">
+import { computed } from 'vue'
+import { addUnit, mergeStyle, type Numeric, type StyleInput } from '../../common/utils/style'
+
+defineOptions({
+  name: 'NvSkeletonImage',
+  externalClasses: ['custom-class']
+})
+
+const props = withDefaults(
+  defineProps<{
+    imageSize?: Numeric
+    imageShape?: 'square' | 'round'
+    customClass?: string
+    customStyle?: StyleInput
+  }>(),
+  {
+    imageSize: 96,
+    imageShape: 'square',
+    customClass: '',
+    customStyle: ''
+  }
+)
+
+const iconSize = computed(() => {
+  const num = parseFloat(String(props.imageSize))
+  if (Number.isNaN(num) || num <= 0) return 32
+  return Math.max(18, Math.min(48, Math.round(num * 0.34)))
+})
+
+const rootStyle = computed(() => {
+  const dim = addUnit(props.imageSize) || '96px'
+  return mergeStyle(
+    {
+      width: dim,
+      height: dim
+    },
+    props.customStyle
+  )
+})
+</script>
+
+<style lang="scss">
+.nv-skeleton-image {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  background-color: var(--nv-active-color, #f2f3f5);
+}
+
+.nv-skeleton-image--square {
+  border-radius: 6px;
+}
+
+.nv-skeleton-image--round {
+  border-radius: 999px;
+}
+</style>

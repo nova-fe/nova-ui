@@ -1,0 +1,139 @@
+<template>
+  <view class="nv-form" :class="[customClass]" :style="rootStyle">
+    <slot />
+  </view>
+</template>
+
+<script setup lang="ts">
+import { computed } from 'vue'
+import { useChildren } from '../../common/composables/useRelation'
+import { mergeStyle, type Numeric, type StyleInput } from '../../common/utils/style'
+import type { NvFieldValidateError } from '../../common/utils/validator'
+import { FORM_KEY, type NvFormAlign, type NvFormLabelAlign } from './context'
+
+defineOptions({
+  name: 'NvForm',
+  externalClasses: ['custom-class']
+})
+
+const props = withDefaults(
+  defineProps<{
+    labelWidth?: Numeric
+    labelAlign?: NvFormLabelAlign
+    inputAlign?: NvFormAlign
+    errorMessageAlign?: NvFormAlign
+    colon?: boolean
+    disabled?: boolean
+    readonly?: boolean
+    showError?: boolean
+    showErrorMessage?: boolean
+    validateFirst?: boolean
+    customClass?: string
+    customStyle?: StyleInput
+  }>(),
+  {
+    labelWidth: '',
+    labelAlign: 'left',
+    inputAlign: 'left',
+    errorMessageAlign: 'left',
+    colon: false,
+    disabled: false,
+    readonly: false,
+    showError: false,
+    showErrorMessage: true,
+    validateFirst: false,
+    customClass: '',
+    customStyle: ''
+  }
+)
+
+const emit = defineEmits<{
+  (e: 'submit', values: Record<string, unknown>): void
+  (e: 'failed', info: { values: Record<string, unknown>; errors: NvFieldValidateError[] }): void
+}>()
+
+const { children } = useChildren(FORM_KEY, props)
+
+const rootStyle = computed(() => mergeStyle(props.customStyle))
+
+const getTargetFields = (names?: string | string[]) => {
+  if (names === undefined) {
+    return children
+  }
+  const nameList = Array.isArray(names) ? names : [names]
+  return children.filter((child) => nameList.includes(child.exposed.name()))
+}
+
+const getValues = (): Record<string, unknown> => {
+  const values: Record<string, unknown> = {}
+  children.forEach((child) => {
+    const fieldName = child.exposed.name()
+    if (fieldName) {
+      values[fieldName] = child.exposed.getValue()
+    }
+  })
+  return values
+}
+
+const validate = async (names?: string | string[]): Promise<void> => {
+  const targets = getTargetFields(names)
+  const errors: NvFieldValidateError[] = []
+
+  if (props.validateFirst) {
+    for (let i = 0; i < targets.length; i += 1) {
+      const error = await targets[i].exposed.validate()
+      if (error) {
+        errors.push(error)
+        break
+      }
+    }
+  } else {
+    const results = await Promise.all(targets.map((child) => child.exposed.validate()))
+    results.forEach((error) => {
+      if (error) {
+        errors.push(error)
+      }
+    })
+  }
+
+  if (errors.length > 0) {
+    return Promise.reject(errors)
+  }
+}
+
+const resetValidation = (names?: string | string[]): void => {
+  const targets = getTargetFields(names)
+  targets.forEach((child) => {
+    child.exposed.resetValidation()
+  })
+}
+
+const submit = async (): Promise<void> => {
+  const values = getValues()
+  try {
+    await validate()
+    emit('submit', values)
+  } catch (errors) {
+    emit('failed', {
+      values,
+      errors: Array.isArray(errors) ? (errors as NvFieldValidateError[]) : []
+    })
+  }
+}
+
+defineExpose({
+  validate,
+  resetValidation,
+  getValues,
+  submit
+})
+</script>
+
+<style lang="scss">
+.nv-form {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  box-sizing: border-box;
+}
+</style>

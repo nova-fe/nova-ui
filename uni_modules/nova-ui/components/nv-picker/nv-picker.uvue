@@ -1,0 +1,502 @@
+<template>
+  <view
+    v-if="!isHiddenByGroup"
+    class="nv-picker"
+    :class="[customClass]"
+    :style="rootStyle"
+  >
+    <view
+      v-if="effectiveShowToolbar && toolbarPosition === 'top'"
+      class="nv-picker__toolbar"
+    >
+      <view class="nv-picker__action" @click="onCancel">
+        <text class="nv-picker__cancel">{{ cancelButtonText }}</text>
+      </view>
+      <text class="nv-picker__title" :max-lines="1">{{ title }}</text>
+      <view class="nv-picker__action nv-picker__action--right" @click="onConfirm">
+        <text class="nv-picker__confirm">{{ confirmButtonText }}</text>
+      </view>
+    </view>
+
+    <view class="nv-picker__body" :style="bodyStyle">
+      <picker-view
+        v-if="formattedColumns.length > 0"
+        class="nv-picker__view"
+        :style="bodyStyle"
+        :value="selectedIndexes"
+        :indicator-style="indicatorStyle"
+        @change="onPickerChange"
+      >
+        <picker-view-column
+          v-for="(column, colIdx) in formattedColumns"
+          :key="colIdx"
+          class="nv-picker__column"
+        >
+          <view
+            v-for="(option, optIdx) in column"
+            :key="optIdx"
+            class="nv-picker__item"
+            :style="itemStyle"
+          >
+            <text
+              class="nv-picker__item-text"
+              :class="option.disabled ? 'nv-picker__item-text--disabled' : ''"
+              :max-lines="1"
+            >{{ getOptionText(option) }}</text>
+          </view>
+        </picker-view-column>
+      </picker-view>
+
+      <view v-if="loading" class="nv-picker__loading">
+        <nv-loading :size="24" color="#1989fa" />
+      </view>
+    </view>
+
+    <view
+      v-if="effectiveShowToolbar && toolbarPosition === 'bottom'"
+      class="nv-picker__toolbar nv-picker__toolbar--bottom"
+    >
+      <view class="nv-picker__action" @click="onCancel">
+        <text class="nv-picker__cancel">{{ cancelButtonText }}</text>
+      </view>
+      <text class="nv-picker__title" :max-lines="1">{{ title }}</text>
+      <view class="nv-picker__action nv-picker__action--right" @click="onConfirm">
+        <text class="nv-picker__confirm">{{ confirmButtonText }}</text>
+      </view>
+    </view>
+  </view>
+</template>
+
+<script setup lang="ts">
+import { computed, ref, watch } from 'vue'
+import { useParent } from '../../common/composables/useRelation'
+import { mergeStyle, type Numeric, type StyleInput } from '../../common/utils/style'
+import { PICKER_GROUP_KEY } from '../nv-picker-group/context'
+import type {
+  NvPickerChangeEvent,
+  NvPickerColumn,
+  NvPickerConfirmEvent,
+  NvPickerFieldNames,
+  NvPickerOption
+} from './context'
+
+export type {
+  NvPickerOption,
+  NvPickerColumn,
+  NvPickerFieldNames,
+  NvPickerConfirmEvent,
+  NvPickerChangeEvent
+}
+
+export type NvPickerToolbarPosition = 'top' | 'bottom'
+
+defineOptions({
+  name: 'NvPicker',
+  externalClasses: ['custom-class']
+})
+
+const props = withDefaults(
+  defineProps<{
+    modelValue?: Numeric[]
+    columns?: NvPickerOption[] | NvPickerOption[][]
+    columnsFieldNames?: NvPickerFieldNames
+    title?: string
+    confirmButtonText?: string
+    cancelButtonText?: string
+    toolbarPosition?: NvPickerToolbarPosition
+    showToolbar?: boolean
+    loading?: boolean
+    readonly?: boolean
+    optionHeight?: number
+    visibleOptionNum?: number
+    customClass?: string
+    customStyle?: StyleInput
+  }>(),
+  {
+    modelValue: () => [],
+    columns: () => [],
+    columnsFieldNames: () => ({}),
+    title: '',
+    confirmButtonText: '确认',
+    cancelButtonText: '取消',
+    toolbarPosition: 'top',
+    showToolbar: true,
+    loading: false,
+    readonly: false,
+    optionHeight: 44,
+    visibleOptionNum: 5,
+    customClass: '',
+    customStyle: ''
+  }
+)
+
+const emit = defineEmits<{
+  (e: 'update:modelValue', value: Numeric[]): void
+  (e: 'confirm', payload: NvPickerConfirmEvent): void
+  (e: 'cancel', payload: NvPickerConfirmEvent): void
+  (e: 'change', payload: NvPickerChangeEvent): void
+}>()
+
+const textKey = computed(() => props.columnsFieldNames?.text || 'text')
+const valueKey = computed(() => props.columnsFieldNames?.value || 'value')
+const childrenKey = computed(() => props.columnsFieldNames?.children || 'children')
+
+const getOptionText = (option: NvPickerOption): string => {
+  const raw = option[textKey.value]
+  if (raw !== undefined && raw !== null) return String(raw)
+  const fallback = option[valueKey.value]
+  return fallback !== undefined && fallback !== null ? String(fallback) : ''
+}
+
+const getOptionValue = (option: NvPickerOption): Numeric => {
+  const raw = option[valueKey.value]
+  if (typeof raw === 'string' || typeof raw === 'number') return raw
+  const fallback = option[textKey.value]
+  if (typeof fallback === 'string' || typeof fallback === 'number') return fallback
+  return ''
+}
+
+const getOptionChildren = (option: NvPickerOption): NvPickerOption[] => {
+  const raw = option[childrenKey.value]
+  return Array.isArray(raw) ? (raw as NvPickerOption[]) : []
+}
+
+const columnsType = computed<'single' | 'multiple' | 'cascade'>(() => {
+  const cols = props.columns
+  if (!cols || cols.length === 0) return 'single'
+  if (Array.isArray(cols[0])) return 'multiple'
+  const flatCols = cols as NvPickerOption[]
+  if (flatCols.some((item) => Array.isArray(item[childrenKey.value]))) {
+    return 'cascade'
+  }
+  return 'single'
+})
+
+const findFirstEnabledIndex = (column: NvPickerOption[]): number => {
+  const idx = column.findIndex((opt) => !opt.disabled)
+  return idx === -1 ? 0 : idx
+}
+
+const findNearestEnabledIndex = (column: NvPickerOption[], targetIndex: number): number => {
+  if (column.length === 0) return 0
+  const clamped = Math.max(0, Math.min(targetIndex, column.length - 1))
+  if (!column[clamped]?.disabled) return clamped
+  for (let offset = 1; offset < column.length; offset += 1) {
+    if (clamped + offset < column.length && !column[clamped + offset]?.disabled) {
+      return clamped + offset
+    }
+    if (clamped - offset >= 0 && !column[clamped - offset]?.disabled) {
+      return clamped - offset
+    }
+  }
+  return clamped
+}
+
+const selectedValues = ref<Numeric[]>([...(props.modelValue || [])])
+
+const buildCascadeColumns = (
+  rootOptions: NvPickerOption[],
+  values: Numeric[]
+): NvPickerColumn[] => {
+  const result: NvPickerColumn[] = []
+  let cursor = rootOptions
+  let level = 0
+
+  while (cursor && cursor.length > 0 && level < 10) {
+    result.push(cursor)
+    const val = values[level]
+    let matched = cursor.find((opt) => !opt.disabled && getOptionValue(opt) === val)
+    if (!matched) {
+      const idx = findFirstEnabledIndex(cursor)
+      matched = cursor[idx]
+    }
+    if (!matched) break
+    const children = getOptionChildren(matched)
+    if (children.length === 0) break
+    cursor = children
+    level += 1
+  }
+
+  return result
+}
+
+const formattedColumns = computed<NvPickerColumn[]>(() => {
+  const cols = props.columns
+  if (!cols || cols.length === 0) return []
+  if (columnsType.value === 'multiple') {
+    return cols as NvPickerColumn[]
+  }
+  if (columnsType.value === 'cascade') {
+    return buildCascadeColumns(cols as NvPickerOption[], selectedValues.value)
+  }
+  return [cols as NvPickerColumn]
+})
+
+const selectedIndexes = computed<number[]>(() => {
+  return formattedColumns.value.map((col, colIdx) => {
+    if (col.length === 0) return 0
+    const val = selectedValues.value[colIdx]
+    const foundIdx = col.findIndex((opt) => getOptionValue(opt) === val)
+    if (foundIdx !== -1 && !col[foundIdx]?.disabled) {
+      return foundIdx
+    }
+    return findFirstEnabledIndex(col)
+  })
+})
+
+const getSelectedPayload = (): NvPickerConfirmEvent => {
+  const cols = formattedColumns.value
+  const idxs = selectedIndexes.value
+  const opts: (NvPickerOption | undefined)[] = cols.map((col, i) => col[idxs[i]])
+  const vals: Numeric[] = opts.map((opt) => (opt ? getOptionValue(opt) : ''))
+  return {
+    selectedValues: vals,
+    selectedOptions: opts,
+    selectedIndexes: [...idxs]
+  }
+}
+
+const syncSelectedValuesWithColumns = () => {
+  const payload = getSelectedPayload()
+  const changed =
+    payload.selectedValues.length !== selectedValues.value.length ||
+    payload.selectedValues.some((v, idx) => v !== selectedValues.value[idx])
+  if (changed) {
+    selectedValues.value = [...payload.selectedValues]
+  }
+}
+
+watch(
+  () => props.modelValue,
+  (val) => {
+    const incoming = val || []
+    const isSame =
+      incoming.length === selectedValues.value.length &&
+      incoming.every((v, idx) => v === selectedValues.value[idx])
+    if (!isSame) {
+      selectedValues.value = [...incoming]
+      syncSelectedValuesWithColumns()
+    }
+  },
+  { immediate: true, deep: true }
+)
+
+watch(
+  () => props.columns,
+  () => {
+    syncSelectedValuesWithColumns()
+  },
+  { deep: true }
+)
+
+const onConfirm = (): NvPickerConfirmEvent => {
+  const payload = getSelectedPayload()
+  emit('confirm', payload)
+  return payload
+}
+
+const onCancel = () => {
+  emit('cancel', getSelectedPayload())
+}
+
+const { parent: pickerGroup, index: pickerIndex } = useParent(PICKER_GROUP_KEY, {
+  confirm: onConfirm,
+  getSelectedPayload
+})
+
+const isHiddenByGroup = computed(
+  () => Boolean(pickerGroup) && pickerGroup!.props.activeTab.value !== pickerIndex.value
+)
+
+const effectiveShowToolbar = computed(() => props.showToolbar && !pickerGroup)
+
+const rootStyle = computed(() => mergeStyle(props.customStyle))
+
+const bodyHeight = computed(() => props.optionHeight * props.visibleOptionNum)
+
+const bodyStyle = computed(() =>
+  mergeStyle({
+    height: `${bodyHeight.value}px`
+  })
+)
+
+const itemStyle = computed(() =>
+  mergeStyle({
+    height: `${props.optionHeight}px`
+  })
+)
+
+const indicatorStyle = computed(() => `height: ${props.optionHeight}px;`)
+
+const onPickerChange = (event: unknown) => {
+  if (props.readonly || props.loading) return
+
+  const detail = (event as { detail?: { value?: number[] } })?.detail
+  const rawIndexes = Array.isArray(detail?.value) ? detail!.value! : []
+  const prevIndexes = selectedIndexes.value
+
+  let changedColIdx = 0
+  for (let i = 0; i < rawIndexes.length; i += 1) {
+    if (rawIndexes[i] !== prevIndexes[i]) {
+      changedColIdx = i
+      break
+    }
+  }
+
+  const nextValues: Numeric[] = []
+  if (columnsType.value === 'cascade') {
+    const cols = formattedColumns.value
+    for (let i = 0; i <= changedColIdx && i < cols.length; i += 1) {
+      const col = cols[i]
+      const safeIdx = findNearestEnabledIndex(col, rawIndexes[i] ?? 0)
+      const opt = col[safeIdx]
+      nextValues.push(opt ? getOptionValue(opt) : '')
+    }
+    const rebuilt = buildCascadeColumns(props.columns as NvPickerOption[], nextValues)
+    for (let i = changedColIdx + 1; i < rebuilt.length; i += 1) {
+      const col = rebuilt[i]
+      const firstIdx = findFirstEnabledIndex(col)
+      const opt = col[firstIdx]
+      nextValues.push(opt ? getOptionValue(opt) : '')
+    }
+  } else {
+    const cols = formattedColumns.value
+    cols.forEach((col, colIdx) => {
+      const targetIdx = rawIndexes[colIdx] ?? prevIndexes[colIdx] ?? 0
+      const safeIdx = findNearestEnabledIndex(col, targetIdx)
+      const opt = col[safeIdx]
+      nextValues.push(opt ? getOptionValue(opt) : '')
+    })
+  }
+
+  selectedValues.value = nextValues
+  const payload = getSelectedPayload()
+  emit('update:modelValue', [...payload.selectedValues])
+  emit('change', {
+    ...payload,
+    columnIndex: changedColIdx
+  })
+}
+
+defineExpose({
+  confirm: onConfirm,
+  getSelectedOptions: () => getSelectedPayload().selectedOptions,
+  getSelectedPayload
+})
+</script>
+
+<style lang="scss">
+.nv-picker {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  background-color: var(--nv-background-2, #ffffff);
+}
+
+.nv-picker__toolbar {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  height: 44px;
+  padding: 0 16px;
+  border-bottom-width: 1px;
+  border-bottom-style: solid;
+  border-bottom-color: var(--nv-border-color, #ebedf0);
+  box-sizing: border-box;
+}
+
+.nv-picker__toolbar--bottom {
+  border-bottom-width: 0px;
+  border-top-width: 1px;
+  border-top-style: solid;
+  border-top-color: var(--nv-border-color, #ebedf0);
+}
+
+.nv-picker__action {
+  min-width: 48px;
+  height: 44px;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: flex-start;
+}
+
+.nv-picker__action--right {
+  justify-content: flex-end;
+}
+
+.nv-picker__cancel {
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--nv-text-color-2, #969799);
+}
+
+.nv-picker__confirm {
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 500;
+  color: var(--nv-primary-color, #1989fa);
+}
+
+.nv-picker__title {
+  flex: 1;
+  font-size: 16px;
+  line-height: 22px;
+  font-weight: 600;
+  color: var(--nv-text-color, #323233);
+  text-align: center;
+  padding: 0 8px;
+}
+
+.nv-picker__body {
+  position: relative;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.nv-picker__view {
+  width: 100%;
+}
+
+.nv-picker__column {
+  flex: 1;
+}
+
+.nv-picker__item {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  padding: 0 6px;
+  box-sizing: border-box;
+}
+
+.nv-picker__item-text {
+  font-size: 16px;
+  line-height: 22px;
+  color: var(--nv-text-color, #323233);
+  text-align: center;
+}
+
+.nv-picker__item-text--disabled {
+  color: var(--nv-text-color-3, #c8c9cc);
+  opacity: 0.45;
+}
+
+.nv-picker__loading {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  background-color: rgba(255, 255, 255, 0.85);
+  z-index: 4;
+}
+</style>

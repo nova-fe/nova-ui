@@ -1,0 +1,289 @@
+<template>
+  <view
+    class="nv-cell"
+    :class="rootClasses"
+    :style="rootStyle"
+    :hover-class="isClickable ? 'nv-cell--active' : ''"
+    :hover-stay-time="80"
+    @click="onClick"
+  >
+    <view class="nv-cell__body" :class="[center ? 'nv-cell__body--center' : '']">
+      <view v-if="icon || $slots.icon" class="nv-cell__left-icon">
+        <slot name="icon">
+          <nv-icon :name="icon" :size="16" />
+        </slot>
+      </view>
+
+      <view class="nv-cell__title-wrap" :class="[titleClass]">
+        <view class="nv-cell__title-row">
+          <text v-if="required" class="nv-cell__required">*</text>
+          <slot name="title">
+            <text
+              v-if="title !== ''"
+              class="nv-cell__title-text"
+              :class="[size === 'large' ? 'nv-cell__title-text--large' : '']"
+            >{{ title }}</text>
+          </slot>
+        </view>
+        <view v-if="label !== '' || $slots.label" class="nv-cell__label" :class="[labelClass]">
+          <slot name="label">
+            <text class="nv-cell__label-text">{{ label }}</text>
+          </slot>
+        </view>
+      </view>
+
+      <view
+        v-if="hasValue"
+        class="nv-cell__value"
+        :class="[
+          !hasTitle ? 'nv-cell__value--alone' : '',
+          valueClass
+        ]"
+      >
+        <slot name="value">
+          <slot>
+            <text class="nv-cell__value-text">{{ value }}</text>
+          </slot>
+        </slot>
+      </view>
+
+      <view v-if="isLink || $slots['right-icon']" class="nv-cell__right-icon">
+        <slot name="right-icon">
+          <nv-icon :name="arrowIconName" :size="16" color="#969799" />
+        </slot>
+      </view>
+
+      <slot name="extra" />
+    </view>
+
+    <view v-if="showBorder" class="nv-cell__hairline" />
+  </view>
+</template>
+
+<script setup lang="ts">
+import { computed, useSlots } from 'vue'
+import { useParent } from '../../common/composables/useRelation'
+import { isDef, mergeStyle, type Numeric, type StyleInput } from '../../common/utils/style'
+import { CELL_GROUP_KEY } from '../nv-cell-group/context'
+
+defineOptions({
+  name: 'NvCell',
+  externalClasses: ['custom-class', 'title-class', 'value-class', 'label-class']
+})
+
+const props = withDefaults(
+  defineProps<{
+    title?: Numeric
+    value?: Numeric
+    label?: string
+    icon?: string
+    size?: 'normal' | 'large'
+    border?: boolean
+    clickable?: boolean
+    isLink?: boolean
+    required?: boolean
+    center?: boolean
+    arrowDirection?: 'right' | 'left' | 'up' | 'down'
+    url?: string
+    linkType?: 'navigateTo' | 'redirectTo' | 'reLaunch' | 'switchTab'
+    customClass?: string
+    titleClass?: string
+    valueClass?: string
+    labelClass?: string
+    customStyle?: StyleInput
+  }>(),
+  {
+    title: '',
+    value: '',
+    label: '',
+    icon: '',
+    size: 'normal',
+    border: true,
+    clickable: false,
+    isLink: false,
+    required: false,
+    center: false,
+    arrowDirection: 'right',
+    url: '',
+    linkType: 'navigateTo',
+    customClass: '',
+    titleClass: '',
+    valueClass: '',
+    labelClass: '',
+    customStyle: ''
+  }
+)
+
+const emit = defineEmits<{
+  (e: 'click', event: unknown): void
+}>()
+
+const slots = useSlots()
+const { parent, index } = useParent(CELL_GROUP_KEY)
+
+const isClickable = computed(() => props.clickable || props.isLink)
+const hasTitle = computed(() => String(props.title) !== '' || Boolean(slots.title))
+const hasValue = computed(
+  () =>
+    (isDef(props.value) && String(props.value) !== '') ||
+    Boolean(slots.value) ||
+    Boolean(slots.default)
+)
+
+const showBorder = computed(() => {
+  if (!props.border) return false
+  if (parent) {
+    const lastIndex = parent.children.length - 1
+    if (index.value !== -1 && index.value === lastIndex) {
+      return false
+    }
+  }
+  return true
+})
+
+const arrowIconName = computed(() => {
+  if (props.arrowDirection === 'left') return 'arrow-left'
+  if (props.arrowDirection === 'up') return 'arrow-up'
+  if (props.arrowDirection === 'down') return 'arrow-down'
+  return 'arrow'
+})
+
+const rootClasses = computed(() => {
+  const list: string[] = []
+  if (props.size === 'large') list.push('nv-cell--large')
+  if (props.customClass) list.push(props.customClass)
+  return list
+})
+
+const rootStyle = computed(() => mergeStyle(props.customStyle))
+
+const onClick = (event: unknown) => {
+  emit('click', event)
+  if (props.url) {
+    if (props.linkType === 'redirectTo') {
+      uni.redirectTo({ url: props.url })
+    } else if (props.linkType === 'reLaunch') {
+      uni.reLaunch({ url: props.url })
+    } else if (props.linkType === 'switchTab') {
+      uni.switchTab({ url: props.url })
+    } else {
+      uni.navigateTo({ url: props.url })
+    }
+  }
+}
+</script>
+
+<style lang="scss">
+.nv-cell {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  box-sizing: border-box;
+  padding: 10px 16px;
+  background-color: var(--nv-cell-background, #ffffff);
+}
+
+.nv-cell--large {
+  padding: 12px 16px;
+}
+
+.nv-cell--active {
+  background-color: var(--nv-active-color, #f2f3f5);
+}
+
+.nv-cell__body {
+  display: flex;
+  flex-direction: row;
+  align-items: flex-start;
+  width: 100%;
+}
+
+.nv-cell__body--center {
+  align-items: center;
+}
+
+.nv-cell__left-icon {
+  margin-right: 6px;
+  height: 24px;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+}
+
+.nv-cell__title-wrap {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.nv-cell__title-row {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+}
+
+.nv-cell__required {
+  color: var(--nv-danger-color, #ee0a24);
+  font-size: 14px;
+  margin-right: 2px;
+}
+
+.nv-cell__title-text {
+  font-size: 14px;
+  line-height: 24px;
+  color: var(--nv-cell-text-color, #323233);
+}
+
+.nv-cell__title-text--large {
+  font-size: 16px;
+}
+
+.nv-cell__label {
+  margin-top: 4px;
+}
+
+.nv-cell__label-text {
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--nv-cell-label-color, #969799);
+}
+
+.nv-cell__value {
+  flex: 1;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: flex-end;
+  min-width: 0;
+}
+
+.nv-cell__value--alone {
+  justify-content: flex-start;
+}
+
+.nv-cell__value-text {
+  font-size: 14px;
+  line-height: 24px;
+  color: var(--nv-cell-value-color, #969799);
+  text-align: right;
+}
+
+.nv-cell__right-icon {
+  margin-left: 4px;
+  height: 24px;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+}
+
+.nv-cell__hairline {
+  position: absolute;
+  left: 16px;
+  right: 16px;
+  bottom: 0;
+  height: 0.5px;
+  background-color: var(--nv-cell-border-color, #ebedf0);
+}
+</style>

@@ -1,0 +1,207 @@
+<template>
+  <scroll-view class="page-scroll" scroll-y>
+    <nv-config-provider>
+      <view class="page-body">
+        <view v-if="isShow('nav-bar')">
+          <nv-nav-bar
+            title="导航栏标题"
+            left-text="返回"
+            right-text="按钮"
+            left-arrow
+            @click-left="onBack"
+            @click-right="showToast('点击右侧按钮')"
+          />
+        </view>
+
+        <view v-if="isShow('tabs')" class="sec">
+          <text class="sec-title">Tabs 标签页</text>
+          <nv-tabs v-model:active="activeTab">
+            <nv-tab title="标签 1"><view class="tab-pane"><text class="pane-txt">内容 1</text></view></nv-tab>
+            <nv-tab title="标签 2" dot><view class="tab-pane"><text class="pane-txt">内容 2</text></view></nv-tab>
+            <nv-tab title="标签 3" :badge="3"><view class="tab-pane"><text class="pane-txt">内容 3</text></view></nv-tab>
+          </nv-tabs>
+        </view>
+
+        <view v-if="isShow('grid')" class="sec">
+          <text class="sec-title">Grid 宫格</text>
+          <nv-grid :column-num="4">
+            <nv-grid-item icon="photo-o" text="文字" />
+            <nv-grid-item icon="home-o" text="首页" :badge="3" />
+            <nv-grid-item icon="cart-o" text="购物车" dot />
+            <nv-grid-item icon="setting-o" text="设置" />
+          </nv-grid>
+        </view>
+
+        <view v-if="isShow('pagination')" class="sec">
+          <text class="sec-title">Pagination 分页</text>
+          <nv-pagination v-model="currentPage" :total-items="50" :items-per-page="10" />
+        </view>
+
+        <view v-if="isShow('sidebar')" class="sec">
+          <text class="sec-title">Sidebar 侧边栏</text>
+          <view class="side-row">
+            <nv-sidebar v-model="activeSide">
+              <nv-sidebar-item title="推荐" />
+              <nv-sidebar-item title="热门" dot />
+              <nv-sidebar-item title="最新" :badge="5" />
+            </nv-sidebar>
+            <view class="side-content">
+              <text class="pane-txt">当前侧边栏索引：{{ activeSide }}</text>
+            </view>
+          </view>
+        </view>
+
+        <view v-if="isShow('tree-select')" class="sec">
+          <text class="sec-title">TreeSelect 分类选择</text>
+          <nv-tree-select
+            v-model:active-id="treeActiveId"
+            v-model:main-active-index="treeMainIdx"
+            :items="treeItems"
+            :height="200"
+          />
+        </view>
+
+        <view v-if="isShow('index-bar')" class="sec">
+          <text class="sec-title">IndexBar 索引栏</text>
+          <nv-index-bar :index-list="['A', 'B', 'C']">
+            <nv-index-anchor index="A" />
+            <nv-cell title="Apple" />
+            <nv-cell title="Apricot" />
+            <nv-index-anchor index="B" />
+            <nv-cell title="Banana" />
+            <nv-index-anchor index="C" />
+            <nv-cell title="Cherry" />
+          </nv-index-bar>
+        </view>
+
+        <view v-if="isShow('action-bar')" class="sec">
+          <text class="sec-title">ActionBar 动作栏</text>
+          <nv-action-bar :safe-area-inset-bottom="false">
+            <nv-action-bar-icon icon="chat-o" text="客服" @click="showToast('客服')" />
+            <nv-action-bar-icon icon="cart-o" text="购物车" :badge="2" />
+            <nv-action-bar-button type="warning" text="加入购物车" @click="showToast('已加购')" />
+            <nv-action-bar-button type="danger" text="立即购买" @click="showToast('立即购买')" />
+          </nv-action-bar>
+        </view>
+
+        <view v-if="isShow('tabbar')" class="sec">
+          <text class="sec-title">Tabbar 标签栏</text>
+          <nv-tabbar v-model="activeTabbar" :fixed="false" :safe-area-inset-bottom="false">
+            <nv-tabbar-item icon="home-o" text="首页" />
+            <nv-tabbar-item icon="search" text="发现" dot />
+            <nv-tabbar-item icon="friends-o" text="社区" :badge="5" />
+            <nv-tabbar-item icon="user-o" text="我的" />
+          </nv-tabbar>
+        </view>
+
+        <view v-if="isShow('back-top')" class="sec">
+          <text class="sec-title">BackTop 返回顶部</text>
+          <view class="tab-pane">
+            <text class="pane-txt">右下角圆形按钮为 BackTop 返回顶部组件，点击平滑回到顶部。</text>
+          </view>
+        </view>
+      </view>
+
+      <nv-back-top v-if="isShow('back-top')" :scroll-top="300" :offset="200" />
+      <nv-portal />
+    </nv-config-provider>
+  </scroll-view>
+</template>
+
+<script setup lang="ts">
+import { ref } from 'vue'
+import { onLoad } from '@dcloudio/uni-app'
+import { showToast } from '@/uni_modules/nova-ui/index'
+
+const activeComp = ref('')
+const isShow = (key: string) => !activeComp.value || activeComp.value === key
+
+onLoad((options) => {
+  const comp = options?.comp ? decodeURIComponent(String(options.comp)) : ''
+  const title = options?.title ? decodeURIComponent(String(options.title)) : ''
+  activeComp.value = comp
+  if (title) {
+    uni.setNavigationBarTitle({ title })
+  }
+})
+
+const activeTab = ref(0)
+const currentPage = ref(1)
+const activeSide = ref(0)
+const activeTabbar = ref(0)
+const treeActiveId = ref(1)
+const treeMainIdx = ref(0)
+
+const treeItems = [
+  {
+    text: '浙江',
+    children: [
+      { text: '杭州', id: 1 },
+      { text: '温州', id: 2 }
+    ]
+  },
+  {
+    text: '江苏',
+    children: [
+      { text: '南京', id: 3 },
+      { text: '苏州', id: 4 }
+    ]
+  }
+]
+
+const onBack = () => uni.navigateBack()
+</script>
+
+<style lang="scss">
+.page-scroll {
+  flex: 1;
+  height: 100%;
+}
+
+.page-body {
+  display: flex;
+  flex-direction: column;
+  padding-bottom: 60px;
+}
+
+.sec {
+  padding: 14px 16px 4px 16px;
+  display: flex;
+  flex-direction: column;
+  overflow: visible;
+}
+
+.sec-title {
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--nv-text-color-2, #969799);
+  margin-bottom: 10px;
+}
+
+.tab-pane {
+  padding: 16px;
+  background-color: var(--nv-background-2, #ffffff);
+}
+
+.pane-txt {
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--nv-text-color, #323233);
+}
+
+.side-row {
+  display: flex;
+  flex-direction: row;
+  background-color: var(--nv-background-2, #ffffff);
+  border-radius: 8px;
+  overflow: visible;
+}
+
+.side-content {
+  flex: 1;
+  padding: 16px;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+}
+</style>

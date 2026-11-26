@@ -1,0 +1,682 @@
+<template>
+  <view class="nv-signature" :class="[customClass]" :style="rootStyle">
+    <view :id="wrapId" class="nv-signature__content" :style="contentStyle">
+      <!-- #ifdef WEB || H5 -->
+      <canvas
+        :id="canvasId"
+        type="2d"
+        class="nv-signature__canvas"
+        :style="canvasStyle"
+        :disable-scroll="true"
+        @touchstart.stop.prevent="onTouchStart"
+        @touchmove.stop.prevent="onTouchMove"
+        @touchend.stop="onTouchEnd"
+        @touchcancel.stop="onTouchEnd"
+        @mousedown="onMouseDown"
+        @mousemove="onMouseMove"
+        @mouseup="onMouseUp"
+        @mouseleave="onMouseUp"
+      />
+      <!-- #endif -->
+      <!-- #ifndef WEB || H5 -->
+      <canvas
+        :id="canvasId"
+        type="2d"
+        class="nv-signature__canvas"
+        :style="canvasStyle"
+        :disable-scroll="true"
+        @touchstart.stop.prevent="onTouchStart"
+        @touchmove.stop.prevent="onTouchMove"
+        @touchend.stop="onTouchEnd"
+        @touchcancel.stop="onTouchEnd"
+      />
+      <!-- #endif -->
+      <view v-if="!hasSigned && placeholder" class="nv-signature__placeholder">
+        <text class="nv-signature__placeholder-text">{{ placeholder }}</text>
+      </view>
+    </view>
+
+    <view class="nv-signature__footer">
+      <nv-button
+        size="small"
+        :text="clearButtonText"
+        @click="clear"
+      />
+      <nv-button
+        size="small"
+        type="primary"
+        :text="confirmButtonText"
+        custom-class="nv-signature__confirm-btn"
+        @click="submit"
+      />
+    </view>
+  </view>
+</template>
+
+<script setup lang="ts">
+import { computed, getCurrentInstance, nextTick, onMounted, ref } from 'vue'
+import { useId } from '../../common/composables/useId'
+import { addUnit, mergeStyle, type Numeric, type StyleInput } from '../../common/utils/style'
+
+export type NvSignatureType = 'png' | 'jpg'
+
+export interface NvSignatureSubmitPayload {
+  image: string
+  canvasId: string
+}
+
+interface TouchPoint {
+  x?: number
+  y?: number
+  clientX?: number
+  clientY?: number
+  pageX?: number
+  pageY?: number
+}
+
+interface PointerEventLike {
+  touches?: TouchPoint[]
+  changedTouches?: TouchPoint[]
+  clientX?: number
+  clientY?: number
+  offsetX?: number
+  offsetY?: number
+}
+
+interface CanvasNodeLike {
+  width: number
+  height: number
+  offsetWidth?: number
+  offsetHeight?: number
+  toDataURL?: (type?: string, encoderOptions?: number) => string
+}
+
+interface Canvas2DContextLike {
+  fillStyle: string
+  strokeStyle: string
+  lineWidth: number
+  lineCap: string
+  lineJoin: string
+  canvas?: CanvasNodeLike
+  scale: (x: number, y: number) => void
+  clearRect: (x: number, y: number, w: number, h: number) => void
+  fillRect: (x: number, y: number, w: number, h: number) => void
+  beginPath: () => void
+  moveTo: (x: number, y: number) => void
+  lineTo: (x: number, y: number) => void
+  stroke: () => void
+}
+
+interface CanvasContextHolder {
+  width?: number
+  height?: number
+  offsetWidth?: number
+  offsetHeight?: number
+  getContext: (type: string) => Canvas2DContextLike | null
+  toDataURL?: (type?: string, encoderOptions?: number) => string
+}
+
+defineOptions({
+  name: 'NvSignature',
+  externalClasses: ['custom-class']
+})
+
+const props = withDefaults(
+  defineProps<{
+    type?: NvSignatureType
+    penColor?: string
+    lineWidth?: number
+    backgroundColor?: string
+    placeholder?: string
+    clearButtonText?: string
+    confirmButtonText?: string
+    height?: Numeric
+    customClass?: string
+    customStyle?: StyleInput
+  }>(),
+  {
+    type: 'png',
+    penColor: '#000000',
+    lineWidth: 3,
+    backgroundColor: '#ffffff',
+    placeholder: '请在此区域手写签名',
+    clearButtonText: '清空',
+    confirmButtonText: '确认',
+    height: 200,
+    customClass: '',
+    customStyle: ''
+  }
+)
+
+const emit = defineEmits<{
+  (e: 'start'): void
+  (e: 'signing', event: unknown): void
+  (e: 'end'): void
+  (e: 'clear'): void
+  (e: 'submit', payload: NvSignatureSubmitPayload): void
+}>()
+
+const instance = getCurrentInstance()
+const canvasId = useId('nv-signature')
+const wrapId = useId('nv-signature-wrap')
+const hasSigned = ref(false)
+const isDrawing = ref(false)
+const canvasReady = ref(false)
+const lastPoint = ref<{ x: number; y: number }>({ x: 0, y: 0 })
+const rectState = ref({ width: 320, height: 200, left: 0, top: 0 })
+
+let canvasHolder: CanvasContextHolder | null = null
+let ctx2d: Canvas2DContextLike | null = null
+let canvasWidthCss = 320
+let canvasHeightCss = 200
+
+const resolvedHeight = computed(() => addUnit(props.height) || '200px')
+const rootStyle = computed(() => mergeStyle(props.customStyle))
+
+const contentStyle = computed(() =>
+  mergeStyle({
+    height: resolvedHeight.value,
+    backgroundColor: props.backgroundColor || '#ffffff'
+  })
+)
+
+const canvasStyle = computed(() =>
+  mergeStyle({
+    width: '100%',
+    height: resolvedHeight.value
+  })
+)
+
+const scrollState = ref({ scrollLeft: 0, scrollTop: 0 })
+
+const getWindowTopOffset = (): number => {
+  // #ifdef WEB || H5
+  try {
+    const info = uni.getWindowInfo?.()
+    if (info && typeof info.windowTop === 'number' && info.windowTop > 0) {
+      return info.windowTop
+    }
+  } catch {
+    // ignore
+  }
+  // #endif
+  return 0
+}
+
+const getWebCanvasClientRect = (): { left: number; top: number; width: number; height: number } | null => {
+  // #ifdef WEB || H5
+  try {
+    const canvasEl = ctx2d?.canvas as unknown as {
+      getBoundingClientRect?: () => { left: number; top: number; width: number; height: number }
+    } | null
+    if (canvasEl && typeof canvasEl.getBoundingClientRect === 'function') {
+      const r = canvasEl.getBoundingClientRect()
+      if (r && r.width > 0 && r.height > 0) {
+        return { left: r.left, top: r.top, width: r.width, height: r.height }
+      }
+    }
+    const doc = (globalThis as unknown as {
+      document?: {
+        getElementById?: (id: string) => {
+          querySelector?: (sel: string) => {
+            getBoundingClientRect?: () => { left: number; top: number; width: number; height: number }
+          } | null
+          getBoundingClientRect?: () => { left: number; top: number; width: number; height: number }
+        } | null
+      }
+    }).document
+    const host = doc?.getElementById?.(canvasId)
+    const target = host?.querySelector?.('canvas') ?? host
+    if (target && typeof target.getBoundingClientRect === 'function') {
+      const r = target.getBoundingClientRect()
+      if (r && r.width > 0 && r.height > 0) {
+        return { left: r.left, top: r.top, width: r.width, height: r.height }
+      }
+    }
+  } catch {
+    // ignore
+  }
+  // #endif
+  return null
+}
+
+const measureRect = (): Promise<{ width: number; height: number; left: number; top: number }> => {
+  const webRect = getWebCanvasClientRect()
+  if (webRect) {
+    rectState.value = webRect
+    return Promise.resolve(webRect)
+  }
+
+  return new Promise((resolve) => {
+    const query = instance?.proxy
+      ? uni.createSelectorQuery().in(instance.proxy)
+      : uni.createSelectorQuery()
+    query.select(`#${canvasId}`).boundingClientRect()
+    query.select(`#${wrapId}`).boundingClientRect()
+    query.selectViewport().scrollOffset()
+    query.exec((res) => {
+      const list = Array.isArray(res) ? res : [res]
+      const canvasRect = list[0] as { width?: number; height?: number; left?: number; top?: number } | null
+      const wrapRect = list[1] as { width?: number; height?: number; left?: number; top?: number } | null
+      const vpScroll = list[2] as { scrollLeft?: number; scrollTop?: number } | null
+      if (vpScroll) {
+        scrollState.value = {
+          scrollLeft: vpScroll.scrollLeft ?? 0,
+          scrollTop: vpScroll.scrollTop ?? 0
+        }
+      }
+      const item =
+        canvasRect && (canvasRect.width ?? 0) > 0 && (canvasRect.height ?? 0) > 0
+          ? canvasRect
+          : wrapRect
+      if (item && (item.width ?? 0) > 0 && (item.height ?? 0) > 0) {
+        const winTop = getWindowTopOffset()
+        rectState.value = {
+          width: item.width ?? 320,
+          height: item.height ?? 200,
+          left: item.left ?? 0,
+          top: (item.top ?? 0) + winTop
+        }
+      }
+      resolve(rectState.value)
+    })
+  })
+}
+
+const getDpr = (): number => {
+  try {
+    const info = uni.getWindowInfo?.()
+    if (info && info.pixelRatio > 0) {
+      return Math.min(info.pixelRatio, 3)
+    }
+  } catch {
+    // ignore
+  }
+  return 1
+}
+
+const paintBackground = () => {
+  if (!ctx2d) return
+  ctx2d.clearRect(0, 0, canvasWidthCss, canvasHeightCss)
+  if (props.backgroundColor) {
+    ctx2d.fillStyle = props.backgroundColor
+    ctx2d.fillRect(0, 0, canvasWidthCss, canvasHeightCss)
+  }
+}
+
+const setup2dContext = (holder: CanvasContextHolder, rect: { width: number; height: number }) => {
+  const context = holder.getContext('2d')
+  if (!context) return
+  canvasHolder = holder
+  ctx2d = context
+  canvasWidthCss = Math.max(1, rect.width || 320)
+  canvasHeightCss = Math.max(1, rect.height || 200)
+
+  const dpr = getDpr()
+  const canvasEl: CanvasNodeLike | null =
+    context.canvas ??
+    (typeof holder.width === 'number' || typeof holder.height === 'number'
+      ? (holder as unknown as CanvasNodeLike)
+      : null)
+  if (canvasEl) {
+    const targetW = Math.round((canvasEl.offsetWidth || canvasWidthCss) * dpr)
+    const targetH = Math.round((canvasEl.offsetHeight || canvasHeightCss) * dpr)
+    if (targetW > 0 && targetH > 0) {
+      canvasEl.width = targetW
+      canvasEl.height = targetH
+      context.scale(dpr, dpr)
+    }
+  }
+  paintBackground()
+  canvasReady.value = true
+}
+
+const initBySelectorNode = (rect: { width: number; height: number }): Promise<boolean> => {
+  return new Promise((resolve) => {
+    // #ifdef MP-ALIPAY
+    const myGlobal = (globalThis as unknown as {
+      my?: {
+        createSelectorQuery?: () => {
+          select: (sel: string) => {
+            node: () => { exec: (cb: (res: Array<{ node?: CanvasContextHolder } | null>) => void) => void }
+          }
+        }
+      }
+    }).my
+    if (myGlobal && typeof myGlobal.createSelectorQuery === 'function') {
+      myGlobal
+        .createSelectorQuery()
+        .select(`#${canvasId}`)
+        .node()
+        .exec((res) => {
+          const node = Array.isArray(res) ? res[0]?.node : null
+          if (node && typeof node.getContext === 'function') {
+            setup2dContext(node, rect)
+            resolve(true)
+          } else {
+            resolve(false)
+          }
+        })
+      return
+    }
+    // #endif
+
+    const query = instance?.proxy
+      ? uni.createSelectorQuery().in(instance.proxy)
+      : uni.createSelectorQuery()
+    const nodeQuery = query.select(`#${canvasId}`) as unknown as {
+      fields?: (
+        fields: { node?: boolean; size?: boolean },
+        cb: (res: { node?: CanvasContextHolder; width?: number; height?: number } | null) => void
+      ) => { exec: () => void }
+      node?: (
+        cb: (res: { node?: CanvasContextHolder } | null) => void
+      ) => { exec: () => void }
+    }
+    if (typeof nodeQuery.fields === 'function') {
+      nodeQuery
+        .fields({ node: true, size: true }, (res) => {
+          if (res && res.node) {
+            setup2dContext(res.node, {
+              width: res.width || rect.width,
+              height: res.height || rect.height
+            })
+            resolve(true)
+          } else {
+            resolve(false)
+          }
+        })
+        .exec()
+      return
+    }
+    if (typeof nodeQuery.node === 'function') {
+      nodeQuery
+        .node((res) => {
+          if (res && res.node) {
+            setup2dContext(res.node, rect)
+            resolve(true)
+          } else {
+            resolve(false)
+          }
+        })
+        .exec()
+      return
+    }
+    resolve(false)
+  })
+}
+
+let initPromise: Promise<void> | null = null
+
+const initCanvas = async () => {
+  if (initPromise) return initPromise
+  initPromise = (async () => {
+    await nextTick()
+    const rect = await measureRect()
+    const uniAny = uni as unknown as {
+      createCanvasContextAsync?: (opts: {
+        id: string
+        component?: unknown
+        success?: (res: CanvasContextHolder) => void
+        fail?: (err: unknown) => void
+      }) => void
+    }
+
+    if (typeof uniAny.createCanvasContextAsync === 'function') {
+      const ok = await new Promise<boolean>((resolve) => {
+        uniAny.createCanvasContextAsync!({
+          id: canvasId,
+          component: instance?.proxy,
+          success: (res) => {
+            setup2dContext(res, rect)
+            resolve(!!ctx2d)
+          },
+          fail: () => {
+            resolve(false)
+          }
+        })
+      })
+      if (!ok) {
+        await initBySelectorNode(rect)
+      }
+    } else {
+      await initBySelectorNode(rect)
+    }
+  })().finally(() => {
+    initPromise = null
+  })
+  return initPromise
+}
+
+onMounted(() => {
+  setTimeout(() => {
+    initCanvas()
+  }, 60)
+})
+
+const extractPoint = (event: unknown): { x: number; y: number } | null => {
+  const e = event as PointerEventLike | null
+  if (!e) return null
+
+  const liveRect = getWebCanvasClientRect()
+  const rect = liveRect ?? rectState.value
+  if (liveRect) {
+    rectState.value = liveRect
+  }
+
+  const touch = e.touches?.[0] ?? e.changedTouches?.[0]
+  if (touch) {
+    if (typeof touch.x === 'number' && typeof touch.y === 'number') {
+      return { x: touch.x, y: touch.y }
+    }
+    if (typeof touch.clientX === 'number' && typeof touch.clientY === 'number') {
+      return {
+        x: touch.clientX - rect.left,
+        y: touch.clientY - rect.top
+      }
+    }
+    if (typeof touch.pageX === 'number' && typeof touch.pageY === 'number') {
+      return {
+        x: touch.pageX - scrollState.value.scrollLeft - rect.left,
+        y: touch.pageY - scrollState.value.scrollTop - rect.top
+      }
+    }
+  }
+  if (typeof e.clientX === 'number' && typeof e.clientY === 'number') {
+    return {
+      x: e.clientX - rect.left,
+      y: e.clientY - rect.top
+    }
+  }
+  if (typeof e.offsetX === 'number' && typeof e.offsetY === 'number') {
+    return { x: e.offsetX, y: e.offsetY }
+  }
+  return null
+}
+
+const applyPenStyle = () => {
+  if (!ctx2d) return
+  ctx2d.strokeStyle = props.penColor || '#000000'
+  ctx2d.lineWidth = props.lineWidth || 3
+  ctx2d.lineCap = 'round'
+  ctx2d.lineJoin = 'round'
+}
+
+const beginStroke = (event: unknown) => {
+  if (!canvasReady.value || !ctx2d) {
+    initCanvas().then(() => {
+      const pt = extractPoint(event)
+      if (!pt || !ctx2d) return
+      isDrawing.value = true
+      hasSigned.value = true
+      lastPoint.value = pt
+      applyPenStyle()
+      ctx2d.beginPath()
+      ctx2d.moveTo(pt.x, pt.y)
+      ctx2d.lineTo(pt.x + 0.5, pt.y + 0.5)
+      ctx2d.stroke()
+      emit('start')
+    })
+    return
+  }
+
+  // Refresh rect non-blockingly so scrolling stays accurate without dropping early touchmove events
+  measureRect()
+  const pt = extractPoint(event)
+  if (!pt) return
+
+  isDrawing.value = true
+  hasSigned.value = true
+  lastPoint.value = pt
+
+  applyPenStyle()
+  ctx2d.beginPath()
+  ctx2d.moveTo(pt.x, pt.y)
+  ctx2d.lineTo(pt.x + 0.5, pt.y + 0.5)
+  ctx2d.stroke()
+  emit('start')
+}
+
+const continueStroke = (event: unknown) => {
+  if (!isDrawing.value || !ctx2d) return
+  const pt = extractPoint(event)
+  if (!pt) return
+
+  applyPenStyle()
+  ctx2d.beginPath()
+  ctx2d.moveTo(lastPoint.value.x, lastPoint.value.y)
+  ctx2d.lineTo(pt.x, pt.y)
+  ctx2d.stroke()
+
+  lastPoint.value = pt
+  hasSigned.value = true
+  emit('signing', event)
+}
+
+const finishStroke = () => {
+  if (!isDrawing.value) return
+  isDrawing.value = false
+  emit('end')
+}
+
+const onTouchStart = (event: unknown) => {
+  beginStroke(event)
+}
+
+const onTouchMove = (event: unknown) => {
+  continueStroke(event)
+}
+
+const onTouchEnd = () => {
+  finishStroke()
+}
+
+const onMouseDown = (event: unknown) => {
+  beginStroke(event)
+}
+
+const onMouseMove = (event: unknown) => {
+  continueStroke(event)
+}
+
+const onMouseUp = () => {
+  finishStroke()
+}
+
+const clear = () => {
+  hasSigned.value = false
+  isDrawing.value = false
+  paintBackground()
+  emit('clear')
+}
+
+const submit = () => {
+  if (!hasSigned.value) {
+    emit('submit', { image: '', canvasId })
+    return
+  }
+  const mime = props.type === 'jpg' ? 'image/jpeg' : 'image/png'
+  let dataUrl = ''
+  try {
+    if (canvasHolder && typeof canvasHolder.toDataURL === 'function') {
+      dataUrl = canvasHolder.toDataURL(mime, 1) || ''
+    } else if (ctx2d?.canvas && typeof (ctx2d.canvas as unknown as { toDataURL?: (t: string) => string }).toDataURL === 'function') {
+      dataUrl = (ctx2d.canvas as unknown as { toDataURL: (t: string) => string }).toDataURL(mime) || ''
+    }
+  } catch {
+    dataUrl = ''
+  }
+  emit('submit', {
+    image: dataUrl,
+    canvasId
+  })
+}
+
+const resize = async () => {
+  await initCanvas()
+}
+
+defineExpose({
+  clear,
+  submit,
+  resize
+})
+</script>
+
+<style lang="scss">
+.nv-signature {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  padding: 8px;
+  box-sizing: border-box;
+}
+
+.nv-signature__content {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  border-width: 1px;
+  border-style: dashed;
+  border-color: var(--nv-border-color, #dadada);
+  border-radius: var(--nv-radius-lg, 8px);
+  overflow: hidden;
+  box-sizing: border-box;
+}
+
+.nv-signature__canvas {
+  width: 100%;
+}
+
+.nv-signature__placeholder {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.nv-signature__placeholder-text {
+  font-size: 13px;
+  line-height: 20px;
+  color: var(--nv-text-color-3, #c8c9cc);
+}
+
+.nv-signature__footer {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: flex-end;
+  padding-top: 8px;
+}
+
+.nv-signature__confirm-btn {
+  margin-left: 10px;
+}
+</style>

@@ -1,0 +1,260 @@
+<template>
+  <view class="nv-grid-item" :class="[customClass]" :style="wrapperStyle">
+    <view
+      class="nv-grid-item__content"
+      :class="contentClasses"
+      :hover-class="isClickable ? 'nv-grid-item__content--active' : ''"
+      :hover-stay-time="80"
+      @click="onClick"
+    >
+      <slot>
+        <view v-if="icon || $slots.icon" class="nv-grid-item__icon">
+          <slot name="icon">
+            <nv-icon
+              :name="icon"
+              :size="iconSize"
+              :color="iconColor || '#323233'"
+              :dot="dot"
+              :badge="badge"
+            />
+          </slot>
+        </view>
+        <view
+          v-if="text !== '' || $slots.text"
+          class="nv-grid-item__text-wrap"
+          :class="textWrapClasses"
+        >
+          <slot name="text">
+            <text class="nv-grid-item__text">{{ text }}</text>
+          </slot>
+        </view>
+      </slot>
+    </view>
+  </view>
+</template>
+
+<script setup lang="ts">
+import { computed } from 'vue'
+import { useParent } from '../../common/composables/useRelation'
+import { addUnit, mergeStyle, type Numeric, type StyleInput } from '../../common/utils/style'
+import { GRID_KEY } from '../nv-grid/context'
+
+defineOptions({
+  name: 'NvGridItem',
+  externalClasses: ['custom-class']
+})
+
+const props = withDefaults(
+  defineProps<{
+    text?: string
+    icon?: string
+    iconColor?: string
+    dot?: boolean
+    badge?: Numeric
+    url?: string
+    linkType?: 'navigateTo' | 'redirectTo' | 'reLaunch' | 'switchTab'
+    customClass?: string
+    customStyle?: StyleInput
+  }>(),
+  {
+    text: '',
+    icon: '',
+    iconColor: '',
+    dot: false,
+    badge: undefined,
+    url: '',
+    linkType: 'navigateTo',
+    customClass: '',
+    customStyle: ''
+  }
+)
+
+const emit = defineEmits<{
+  (e: 'click', event: unknown): void
+}>()
+
+const { parent, index } = useParent(GRID_KEY)
+
+const columnNum = computed(() => Math.max(1, Number(parent?.props.columnNum ?? 4)))
+const iconSize = computed(() => parent?.props.iconSize ?? 28)
+const gutterVal = computed(() => {
+  const raw = parent?.props.gutter ?? 0
+  const num = parseFloat(String(raw))
+  return !Number.isNaN(num) && num > 0 ? addUnit(raw) : ''
+})
+const hasBorder = computed(() => parent?.props.border ?? true)
+const isCenter = computed(() => parent?.props.center ?? true)
+const isSquare = computed(() => parent?.props.square ?? false)
+const isClickable = computed(() => Boolean(parent?.props.clickable) || Boolean(props.url))
+const direction = computed(() => parent?.props.direction ?? 'vertical')
+const reverse = computed(() => parent?.props.reverse ?? false)
+
+const wrapperStyle = computed(() => {
+  const widthPct = `${100 / columnNum.value}%`
+  const hasTopGutter = Boolean(gutterVal.value) && index.value >= columnNum.value
+  return mergeStyle(
+    {
+      width: widthPct,
+      paddingRight: gutterVal.value || undefined,
+      marginTop: hasTopGutter ? gutterVal.value : undefined
+    },
+    props.customStyle
+  )
+})
+
+const contentClasses = computed(() => {
+  const list: string[] = []
+  if (direction.value === 'horizontal') {
+    list.push(reverse.value ? 'nv-grid-item__content--horizontal-reverse' : 'nv-grid-item__content--horizontal')
+  } else {
+    list.push(reverse.value ? 'nv-grid-item__content--vertical-reverse' : 'nv-grid-item__content--vertical')
+  }
+  if (isCenter.value) list.push('nv-grid-item__content--center')
+  if (isSquare.value) list.push('nv-grid-item__content--square')
+  if (hasBorder.value) {
+    if (gutterVal.value) {
+      list.push('nv-grid-item__content--surround')
+    } else {
+      list.push('nv-grid-item__content--border-bottom')
+      if (index.value === -1 || (index.value + 1) % columnNum.value !== 0) {
+        list.push('nv-grid-item__content--border-right')
+      }
+    }
+  }
+  return list
+})
+
+const textWrapClasses = computed(() => {
+  const list: string[] = []
+  if (direction.value === 'horizontal') {
+    list.push(reverse.value ? 'nv-grid-item__text-wrap--mr' : 'nv-grid-item__text-wrap--ml')
+  } else {
+    list.push(reverse.value ? 'nv-grid-item__text-wrap--mb' : 'nv-grid-item__text-wrap--mt')
+  }
+  return list
+})
+
+const onClick = (event: unknown) => {
+  emit('click', event)
+  if (props.url) {
+    if (props.linkType === 'redirectTo') {
+      uni.redirectTo({ url: props.url })
+    } else if (props.linkType === 'reLaunch') {
+      uni.reLaunch({ url: props.url })
+    } else if (props.linkType === 'switchTab') {
+      uni.switchTab({ url: props.url })
+    } else {
+      uni.navigateTo({ url: props.url })
+    }
+  }
+}
+</script>
+
+<style lang="scss">
+.nv-grid-item {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  flex-shrink: 0;
+}
+
+.nv-grid-item__content {
+  position: relative;
+  display: flex;
+  width: 100%;
+  flex: 1;
+  padding: 16px 8px;
+  box-sizing: border-box;
+  background-color: var(--nv-background-2, #ffffff);
+  overflow: visible;
+}
+
+.nv-grid-item__content--vertical {
+  flex-direction: column;
+}
+
+.nv-grid-item__content--vertical-reverse {
+  flex-direction: column-reverse;
+}
+
+.nv-grid-item__content--horizontal {
+  flex-direction: row;
+}
+
+.nv-grid-item__content--horizontal-reverse {
+  flex-direction: row-reverse;
+}
+
+.nv-grid-item__content--center {
+  align-items: center;
+  justify-content: center;
+}
+
+.nv-grid-item__content--square {
+  /* #ifndef APP */
+  aspect-ratio: 1;
+  /* #endif */
+  min-height: 88px;
+}
+
+.nv-grid-item__content--active {
+  background-color: var(--nv-active-color, #f2f3f5);
+}
+
+.nv-grid-item__content--border-bottom {
+  border-bottom-width: 0.5px;
+  border-bottom-style: solid;
+  border-bottom-color: var(--nv-border-color, #ebedf0);
+}
+
+.nv-grid-item__content--border-right {
+  border-right-width: 0.5px;
+  border-right-style: solid;
+  border-right-color: var(--nv-border-color, #ebedf0);
+}
+
+.nv-grid-item__content--surround {
+  border-width: 0.5px;
+  border-style: solid;
+  border-color: var(--nv-border-color, #ebedf0);
+}
+
+.nv-grid-item__icon {
+  display: flex;
+  overflow: visible;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+}
+
+.nv-grid-item__text-wrap {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+}
+
+.nv-grid-item__text-wrap--mt {
+  margin-top: 8px;
+}
+
+.nv-grid-item__text-wrap--mb {
+  margin-bottom: 8px;
+}
+
+.nv-grid-item__text-wrap--ml {
+  margin-left: 8px;
+}
+
+.nv-grid-item__text-wrap--mr {
+  margin-right: 8px;
+}
+
+.nv-grid-item__text {
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--nv-text-color, #323233);
+  text-align: center;
+}
+</style>

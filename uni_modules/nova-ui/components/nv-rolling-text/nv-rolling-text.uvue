@@ -1,0 +1,231 @@
+<template>
+  <view class="nv-rolling-text" :class="[customClass]" :style="rootStyle">
+    <view
+      v-for="(col, colIdx) in columns"
+      :key="colIdx"
+      class="nv-rolling-text__item"
+      :style="itemBoxStyle"
+    >
+      <view
+        class="nv-rolling-text__strip"
+        :style="getStripStyle(col, colIdx)"
+      >
+        <view
+          v-for="(cell, cellIdx) in col"
+          :key="cellIdx"
+          class="nv-rolling-text__cell"
+          :style="cellStyle"
+        >
+          <text class="nv-rolling-text__text" :style="textStyle">{{ cell }}</text>
+        </view>
+      </view>
+    </view>
+  </view>
+</template>
+
+<script setup lang="ts">
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { mergeStyle, type StyleInput } from '../../common/utils/style'
+
+defineOptions({
+  name: 'NvRollingText',
+  externalClasses: ['custom-class']
+})
+
+const props = withDefaults(
+  defineProps<{
+    startNum?: number
+    targetNum?: number
+    textList?: string[]
+    duration?: number
+    autoStart?: boolean
+    direction?: 'up' | 'down'
+    height?: number
+    customClass?: string
+    customStyle?: StyleInput
+  }>(),
+  {
+    startNum: 0,
+    targetNum: 0,
+    textList: () => [],
+    duration: 2,
+    autoStart: true,
+    direction: 'down',
+    height: 40,
+    customClass: '',
+    customStyle: ''
+  }
+)
+
+const rolling = ref(false)
+let startTimer: ReturnType<typeof setTimeout> | null = null
+
+const isCustomText = computed(() => Array.isArray(props.textList) && props.textList.length > 0)
+
+const itemHeight = computed(() => (props.height > 0 ? props.height : 40))
+
+const buildDigitSequence = (startDigit: number, targetDigit: number, extraLoops: number): string[] => {
+  const seq: string[] = [String(startDigit)]
+  let current = startDigit
+  const steps = extraLoops * 10 + ((targetDigit - startDigit + 10) % 10)
+  const totalSteps = steps === 0 ? 10 : steps
+  for (let i = 0; i < totalSteps; i += 1) {
+    current = (current + 1) % 10
+    seq.push(String(current))
+  }
+  return props.direction === 'down' ? seq.reverse() : seq
+}
+
+const columns = computed<string[][]>(() => {
+  if (isCustomText.value) {
+    const list = [...props.textList]
+    if (list.length === 1) {
+      return [list]
+    }
+    return [props.direction === 'down' ? list.reverse() : list]
+  }
+
+  const targetStr = String(Math.max(0, Math.floor(props.targetNum)))
+  const startStr = String(Math.max(0, Math.floor(props.startNum))).padStart(targetStr.length, '0')
+  const length = Math.max(startStr.length, targetStr.length)
+  const paddedStart = startStr.padStart(length, '0')
+  const paddedTarget = targetStr.padStart(length, '0')
+
+  const result: string[][] = []
+  for (let i = 0; i < length; i += 1) {
+    const s = parseInt(paddedStart[i], 10) || 0
+    const t = parseInt(paddedTarget[i], 10) || 0
+    result.push(buildDigitSequence(s, t, i === length - 1 ? 1 : 0))
+  }
+  return result
+})
+
+const rootStyle = computed(() =>
+  mergeStyle(
+    {
+      height: `${itemHeight.value}px`
+    },
+    props.customStyle
+  )
+)
+
+const itemBoxStyle = computed(() =>
+  mergeStyle({
+    height: `${itemHeight.value}px`,
+    minWidth: isCustomText.value ? '40px' : '18px'
+  })
+)
+
+const cellStyle = computed(() =>
+  mergeStyle({
+    height: `${itemHeight.value}px`
+  })
+)
+
+const textStyle = computed(() =>
+  mergeStyle({
+    lineHeight: `${itemHeight.value}px`
+  })
+)
+
+const getStripStyle = (col: string[], colIdx: number): string => {
+  const maxOffset = Math.max(0, col.length - 1) * itemHeight.value
+  const isDown = props.direction === 'down'
+  const startY = isDown ? -maxOffset : 0
+  const endY = isDown ? 0 : -maxOffset
+  const currentY = rolling.value ? endY : startY
+  const delaySec = Math.min(0.4, colIdx * 0.06)
+
+  return mergeStyle({
+    transform: `translateY(${currentY}px)`,
+    transitionProperty: rolling.value ? 'transform' : 'none',
+    transitionDuration: rolling.value ? `${Math.max(0.1, props.duration)}s` : '0s',
+    transitionDelay: rolling.value ? `${delaySec}s` : '0s',
+    transitionTimingFunction: 'cubic-bezier(0.22, 1, 0.36, 1)'
+  })
+}
+
+const clearStartTimer = () => {
+  if (startTimer !== null) {
+    clearTimeout(startTimer)
+    startTimer = null
+  }
+}
+
+const start = () => {
+  clearStartTimer()
+  rolling.value = false
+  startTimer = setTimeout(() => {
+    rolling.value = true
+  }, 30)
+}
+
+const reset = () => {
+  clearStartTimer()
+  rolling.value = false
+  if (props.autoStart) {
+    start()
+  }
+}
+
+watch(
+  () => [props.startNum, props.targetNum, props.textList],
+  () => {
+    if (props.autoStart) {
+      start()
+    }
+  }
+)
+
+onMounted(() => {
+  if (props.autoStart) {
+    start()
+  }
+})
+
+onBeforeUnmount(() => {
+  clearStartTimer()
+})
+
+defineExpose({
+  start,
+  reset
+})
+</script>
+
+<style lang="scss">
+.nv-rolling-text {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  overflow: hidden;
+}
+
+.nv-rolling-text__item {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  align-items: center;
+}
+
+.nv-rolling-text__strip {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.nv-rolling-text__cell {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+}
+
+.nv-rolling-text__text {
+  font-size: 16px;
+  line-height: 40px;
+  font-weight: 500;
+  color: var(--nv-text-color, #323233);
+  text-align: center;
+}
+</style>

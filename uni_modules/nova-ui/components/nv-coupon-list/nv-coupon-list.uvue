@@ -1,0 +1,605 @@
+<template>
+  <view
+    class="nv-coupon-list"
+    :class="[customClass]"
+    :style="rootStyle"
+  >
+    <view v-if="showExchangeBar" class="nv-coupon-list__exchange">
+      <view class="nv-coupon-list__input-box">
+        <input
+          class="nv-coupon-list__input"
+          :value="localCode"
+          :placeholder="inputPlaceholder"
+          placeholder-style="color: #c8c9cc; font-size: 14px;"
+          @input="onCodeInput"
+        />
+        <view
+          v-if="localCode !== ''"
+          class="nv-coupon-list__clear"
+          @click="clearCode"
+        >
+          <nv-icon name="clear" :size="16" color="#c8c9cc" />
+        </view>
+      </view>
+      <view class="nv-coupon-list__exchange-btn">
+        <nv-button
+          type="danger"
+          plain
+          size="small"
+          :disabled="exchangeButtonDisabled || localCode.trim() === ''"
+          :loading="exchangeButtonLoading"
+          :text="exchangeButtonText"
+          @click="onExchange"
+        />
+      </view>
+    </view>
+
+    <view class="nv-coupon-list__tabs">
+      <view
+        class="nv-coupon-list__tab"
+        @click="activeTab = 0"
+      >
+        <text
+          class="nv-coupon-list__tab-text"
+          :class="[activeTab === 0 ? 'nv-coupon-list__tab-text--active' : '']"
+        >{{ enabledTabLabel }}</text>
+        <view v-if="activeTab === 0" class="nv-coupon-list__tab-line" />
+      </view>
+      <view
+        class="nv-coupon-list__tab"
+        @click="activeTab = 1"
+      >
+        <text
+          class="nv-coupon-list__tab-text"
+          :class="[activeTab === 1 ? 'nv-coupon-list__tab-text--active' : '']"
+        >{{ disabledTabLabel }}</text>
+        <view v-if="activeTab === 1" class="nv-coupon-list__tab-line" />
+      </view>
+    </view>
+
+    <scroll-view scroll-y class="nv-coupon-list__scroll">
+      <view v-if="activeTab === 0" class="nv-coupon-list__pane">
+        <view v-if="coupons.length === 0" class="nv-coupon-list__empty">
+          <nv-icon name="coupon-o" :size="44" color="#c8c9cc" />
+          <text class="nv-coupon-list__empty-text">暂无可用优惠券</text>
+        </view>
+
+        <view
+          v-for="(coupon, index) in coupons"
+          :key="String(coupon.id ?? index)"
+          class="nv-coupon-list__card"
+          :class="[index > 0 ? 'nv-coupon-list__card--gap' : '']"
+          hover-class="nv-coupon-list__card--active"
+          :hover-stay-time="80"
+          @click="onSelectCoupon(index)"
+        >
+          <view class="nv-coupon-list__card-content">
+            <view class="nv-coupon-list__head">
+              <view class="nv-coupon-list__amount">
+                <text class="nv-coupon-list__amount-num">{{ formatAmount(coupon) }}</text>
+                <text class="nv-coupon-list__amount-unit">{{ formatUnit(coupon) }}</text>
+              </view>
+              <text v-if="coupon.condition" class="nv-coupon-list__condition" :max-lines="2">{{ coupon.condition }}</text>
+            </view>
+
+            <view class="nv-coupon-list__body">
+              <text class="nv-coupon-list__name" :max-lines="1">{{ coupon.name }}</text>
+              <text v-if="formatValidPeriod(coupon) !== ''" class="nv-coupon-list__valid" :max-lines="1">{{ formatValidPeriod(coupon) }}</text>
+            </view>
+
+            <view class="nv-coupon-list__corner">
+              <view
+                class="nv-coupon-list__radio"
+                :class="[chosenCoupon === index ? 'nv-coupon-list__radio--checked' : '']"
+              >
+                <nv-icon
+                  v-if="chosenCoupon === index"
+                  name="success"
+                  :size="12"
+                  color="#ffffff"
+                />
+              </view>
+            </view>
+          </view>
+
+          <view v-if="coupon.description" class="nv-coupon-list__desc">
+            <text class="nv-coupon-list__desc-text">{{ coupon.description }}</text>
+          </view>
+        </view>
+      </view>
+
+      <view v-else class="nv-coupon-list__pane">
+        <view v-if="disabledCoupons.length === 0" class="nv-coupon-list__empty">
+          <nv-icon name="coupon-o" :size="44" color="#c8c9cc" />
+          <text class="nv-coupon-list__empty-text">暂无不可用优惠券</text>
+        </view>
+
+        <view
+          v-for="(coupon, index) in disabledCoupons"
+          :key="`disabled-${String(coupon.id ?? index)}`"
+          class="nv-coupon-list__card"
+          :class="[index > 0 ? 'nv-coupon-list__card--gap' : '']"
+        >
+          <view class="nv-coupon-list__card-content">
+            <view class="nv-coupon-list__head">
+              <view class="nv-coupon-list__amount">
+                <text class="nv-coupon-list__amount-num nv-coupon-list__amount-num--disabled">{{ formatAmount(coupon) }}</text>
+                <text class="nv-coupon-list__amount-unit nv-coupon-list__amount-unit--disabled">{{ formatUnit(coupon) }}</text>
+              </view>
+              <text v-if="coupon.condition" class="nv-coupon-list__condition nv-coupon-list__condition--disabled" :max-lines="2">{{ coupon.condition }}</text>
+            </view>
+
+            <view class="nv-coupon-list__body">
+              <text class="nv-coupon-list__name nv-coupon-list__name--disabled" :max-lines="1">{{ coupon.name }}</text>
+              <text v-if="formatValidPeriod(coupon) !== ''" class="nv-coupon-list__valid" :max-lines="1">{{ formatValidPeriod(coupon) }}</text>
+            </view>
+          </view>
+
+          <view v-if="coupon.reason || coupon.description" class="nv-coupon-list__desc">
+            <text class="nv-coupon-list__desc-text">{{ coupon.reason || coupon.description }}</text>
+          </view>
+        </view>
+      </view>
+    </scroll-view>
+
+    <view v-if="showCloseButton" class="nv-coupon-list__bottom">
+      <nv-button
+        type="danger"
+        round
+        block
+        :text="closeButtonText"
+        @click="onClose"
+      />
+    </view>
+  </view>
+</template>
+
+<script setup lang="ts">
+import { computed, ref, watch } from 'vue'
+import { isDef, mergeStyle, type Numeric, type StyleInput } from '../../common/utils/style'
+
+export interface NvCouponInfo {
+  id?: Numeric
+  name: string
+  condition?: string
+  startAt?: number
+  endAt?: number
+  description?: string
+  reason?: string
+  value?: number
+  valueDesc?: string
+  unitDesc?: string
+}
+
+defineOptions({
+  name: 'NvCouponList',
+  externalClasses: ['custom-class']
+})
+
+const props = withDefaults(
+  defineProps<{
+    coupons?: NvCouponInfo[]
+    disabledCoupons?: NvCouponInfo[]
+    chosenCoupon?: number
+    code?: string
+    enabledTitle?: string
+    disabledTitle?: string
+    exchangeButtonText?: string
+    exchangeButtonDisabled?: boolean
+    exchangeButtonLoading?: boolean
+    closeButtonText?: string
+    inputPlaceholder?: string
+    showExchangeBar?: boolean
+    showCloseButton?: boolean
+    showCount?: boolean
+    currency?: string
+    customClass?: string
+    customStyle?: StyleInput
+  }>(),
+  {
+    coupons: () => [],
+    disabledCoupons: () => [],
+    chosenCoupon: -1,
+    code: '',
+    enabledTitle: '可用',
+    disabledTitle: '不可用',
+    exchangeButtonText: '兑换',
+    exchangeButtonDisabled: false,
+    exchangeButtonLoading: false,
+    closeButtonText: '不使用优惠',
+    inputPlaceholder: '请输入优惠码',
+    showExchangeBar: true,
+    showCloseButton: true,
+    showCount: true,
+    currency: '¥',
+    customClass: '',
+    customStyle: ''
+  }
+)
+
+const emit = defineEmits<{
+  (e: 'change', index: number): void
+  (e: 'exchange', code: string): void
+  (e: 'update:code', code: string): void
+}>()
+
+const activeTab = ref<number>(0)
+const localCode = ref<string>(props.code)
+
+watch(
+  () => props.code,
+  (val) => {
+    localCode.value = val
+  }
+)
+
+const rootStyle = computed(() => mergeStyle(props.customStyle))
+
+const enabledTabLabel = computed(() =>
+  props.showCount ? `${props.enabledTitle} (${props.coupons.length})` : props.enabledTitle
+)
+
+const disabledTabLabel = computed(() =>
+  props.showCount ? `${props.disabledTitle} (${props.disabledCoupons.length})` : props.disabledTitle
+)
+
+const padZero = (num: number): string => (num < 10 ? `0${num}` : String(num))
+
+const formatTimestamp = (ts?: number): string => {
+  if (!isDef(ts) || ts <= 0) return ''
+  const ms = ts < 1e12 ? ts * 1000 : ts
+  const date = new Date(ms)
+  const y = date.getFullYear()
+  const m = padZero(date.getMonth() + 1)
+  const d = padZero(date.getDate())
+  return `${y}.${m}.${d}`
+}
+
+const formatValidPeriod = (coupon: NvCouponInfo): string => {
+  const start = formatTimestamp(coupon.startAt)
+  const end = formatTimestamp(coupon.endAt)
+  if (!start && !end) return ''
+  return `${start} - ${end}`
+}
+
+const formatAmount = (coupon: NvCouponInfo): string => {
+  if (coupon.valueDesc) return coupon.valueDesc
+  if (isDef(coupon.value)) {
+    const yuan = coupon.value / 100
+    return Number.isInteger(yuan) ? String(yuan) : yuan.toFixed(2)
+  }
+  return '0'
+}
+
+const formatUnit = (coupon: NvCouponInfo): string => {
+  if (coupon.unitDesc) return coupon.unitDesc
+  return props.currency
+}
+
+const onCodeInput = (event: unknown) => {
+  const e = event as { detail?: { value?: string } }
+  const val = e?.detail?.value ?? ''
+  localCode.value = val
+  emit('update:code', val)
+}
+
+const clearCode = () => {
+  localCode.value = ''
+  emit('update:code', '')
+}
+
+const onExchange = () => {
+  const trimmed = localCode.value.trim()
+  if (props.exchangeButtonDisabled || trimmed === '') return
+  emit('exchange', trimmed)
+}
+
+const onSelectCoupon = (index: number) => {
+  emit('change', index)
+}
+
+const onClose = () => {
+  emit('change', -1)
+}
+</script>
+
+<style lang="scss">
+.nv-coupon-list {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 480px;
+  background-color: var(--nv-background, #f7f8fa);
+  box-sizing: border-box;
+}
+
+.nv-coupon-list__exchange {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  width: 100%;
+  padding: 8px 16px;
+  background-color: var(--nv-background-2, #ffffff);
+  box-sizing: border-box;
+  flex-shrink: 0;
+}
+
+.nv-coupon-list__input-box {
+  flex: 1;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  height: 34px;
+  padding: 0 12px;
+  border-radius: 999px;
+  background-color: var(--nv-background, #f7f8fa);
+  box-sizing: border-box;
+  min-width: 0;
+}
+
+.nv-coupon-list__input {
+  flex: 1;
+  height: 34px;
+  font-size: 14px;
+  line-height: 34px;
+  color: var(--nv-text-color, #323233);
+  background-color: transparent;
+  border-width: 0px;
+  min-width: 0;
+}
+
+.nv-coupon-list__clear {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  padding-left: 6px;
+  flex-shrink: 0;
+}
+
+.nv-coupon-list__exchange-btn {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  margin-left: 10px;
+  flex-shrink: 0;
+}
+
+.nv-coupon-list__tabs {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  width: 100%;
+  height: 44px;
+  background-color: var(--nv-background-2, #ffffff);
+  border-bottom-width: 0.5px;
+  border-bottom-style: solid;
+  border-bottom-color: var(--nv-border-color, #ebedf0);
+  flex-shrink: 0;
+}
+
+.nv-coupon-list__tab {
+  position: relative;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  height: 44px;
+}
+
+.nv-coupon-list__tab-text {
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--nv-text-color-2, #969799);
+}
+
+.nv-coupon-list__tab-text--active {
+  color: var(--nv-text-color, #323233);
+  font-weight: 600;
+}
+
+.nv-coupon-list__tab-line {
+  position: absolute;
+  bottom: 0;
+  width: 40px;
+  height: 3px;
+  border-radius: 999px;
+  background-color: var(--nv-danger-color, #ee0a24);
+}
+
+.nv-coupon-list__scroll {
+  flex: 1;
+  width: 100%;
+  min-height: 0;
+}
+
+.nv-coupon-list__pane {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  padding: 12px 16px 20px;
+  box-sizing: border-box;
+}
+
+.nv-coupon-list__empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 56px 16px;
+}
+
+.nv-coupon-list__empty-text {
+  margin-top: 12px;
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--nv-text-color-2, #969799);
+}
+
+.nv-coupon-list__card {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  background-color: var(--nv-background-2, #ffffff);
+  border-radius: var(--nv-radius-lg, 8px);
+  overflow: hidden;
+  border-width: 0.5px;
+  border-style: solid;
+  border-color: var(--nv-border-color, #ebedf0);
+  box-sizing: border-box;
+}
+
+.nv-coupon-list__card--gap {
+  margin-top: 12px;
+}
+
+.nv-coupon-list__card--active {
+  opacity: 0.85;
+}
+
+.nv-coupon-list__card-content {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  width: 100%;
+  padding: 14px 12px;
+  box-sizing: border-box;
+}
+
+.nv-coupon-list__head {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 96px;
+  padding-right: 10px;
+  flex-shrink: 0;
+  box-sizing: border-box;
+}
+
+.nv-coupon-list__amount {
+  display: flex;
+  flex-direction: row;
+  align-items: flex-end;
+  justify-content: center;
+}
+
+.nv-coupon-list__amount-num {
+  font-size: 26px;
+  line-height: 30px;
+  font-weight: 600;
+  color: var(--nv-danger-color, #ee0a24);
+}
+
+.nv-coupon-list__amount-num--disabled {
+  color: var(--nv-text-color-2, #969799);
+}
+
+.nv-coupon-list__amount-unit {
+  margin-left: 2px;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--nv-danger-color, #ee0a24);
+}
+
+.nv-coupon-list__amount-unit--disabled {
+  color: var(--nv-text-color-2, #969799);
+}
+
+.nv-coupon-list__condition {
+  margin-top: 4px;
+  font-size: 11px;
+  line-height: 15px;
+  color: var(--nv-danger-color, #ee0a24);
+  text-align: center;
+}
+
+.nv-coupon-list__condition--disabled {
+  color: var(--nv-text-color-2, #969799);
+}
+
+.nv-coupon-list__body {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-width: 0;
+  padding-right: 8px;
+}
+
+.nv-coupon-list__name {
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 600;
+  color: var(--nv-text-color, #323233);
+}
+
+.nv-coupon-list__name--disabled {
+  color: var(--nv-text-color-2, #969799);
+}
+
+.nv-coupon-list__valid {
+  margin-top: 6px;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--nv-text-color-2, #969799);
+}
+
+.nv-coupon-list__corner {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.nv-coupon-list__radio {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 999px;
+  border-width: 1px;
+  border-style: solid;
+  border-color: var(--nv-text-color-3, #c8c9cc);
+  background-color: var(--nv-background-2, #ffffff);
+  box-sizing: border-box;
+}
+
+.nv-coupon-list__radio--checked {
+  border-color: var(--nv-danger-color, #ee0a24);
+  background-color: var(--nv-danger-color, #ee0a24);
+}
+
+.nv-coupon-list__desc {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  padding: 8px 16px;
+  border-top-width: 0.5px;
+  border-top-style: dashed;
+  border-top-color: var(--nv-border-color, #ebedf0);
+  box-sizing: border-box;
+}
+
+.nv-coupon-list__desc-text {
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--nv-text-color-2, #969799);
+}
+
+.nv-coupon-list__bottom {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  padding: 8px 16px;
+  background-color: var(--nv-background-2, #ffffff);
+  border-top-width: 0.5px;
+  border-top-style: solid;
+  border-top-color: var(--nv-border-color, #ebedf0);
+  box-sizing: border-box;
+  flex-shrink: 0;
+}
+</style>

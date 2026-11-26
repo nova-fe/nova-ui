@@ -1,0 +1,237 @@
+<template>
+  <view class="nv-picker-group" :class="[customClass]" :style="rootStyle">
+    <view v-if="showToolbar" class="nv-picker-group__toolbar">
+      <view class="nv-picker-group__action" @click="onCancel">
+        <text class="nv-picker-group__cancel">{{ cancelButtonText }}</text>
+      </view>
+      <text class="nv-picker-group__title" :max-lines="1">{{ title }}</text>
+      <view class="nv-picker-group__action nv-picker-group__action--right" @click="onConfirm">
+        <text class="nv-picker-group__confirm">{{ rightButtonText }}</text>
+      </view>
+    </view>
+
+    <view v-if="tabs.length > 0" class="nv-picker-group__tabs">
+      <view
+        v-for="(tab, idx) in tabs"
+        :key="idx"
+        class="nv-picker-group__tab"
+        @click="onSelectTab(idx)"
+      >
+        <text
+          class="nv-picker-group__tab-text"
+          :class="idx === currentTab ? 'nv-picker-group__tab-text--active' : ''"
+          :max-lines="1"
+        >{{ tab }}</text>
+        <view v-if="idx === currentTab" class="nv-picker-group__tab-line" />
+      </view>
+    </view>
+
+    <view class="nv-picker-group__body">
+      <slot />
+    </view>
+  </view>
+</template>
+
+<script setup lang="ts">
+import { computed, ref, watch } from 'vue'
+import { useChildren } from '../../common/composables/useRelation'
+import { mergeStyle, type StyleInput } from '../../common/utils/style'
+import type { NvPickerConfirmEvent } from '../nv-picker/context'
+import { PICKER_GROUP_KEY } from './context'
+
+defineOptions({
+  name: 'NvPickerGroup',
+  externalClasses: ['custom-class']
+})
+
+const props = withDefaults(
+  defineProps<{
+    title?: string
+    tabs?: string[]
+    nextStepText?: string
+    confirmButtonText?: string
+    cancelButtonText?: string
+    activeTab?: number
+    showToolbar?: boolean
+    customClass?: string
+    customStyle?: StyleInput
+  }>(),
+  {
+    title: '',
+    tabs: () => [],
+    nextStepText: '',
+    confirmButtonText: '确认',
+    cancelButtonText: '取消',
+    activeTab: 0,
+    showToolbar: true,
+    customClass: '',
+    customStyle: ''
+  }
+)
+
+const emit = defineEmits<{
+  (e: 'update:activeTab', value: number): void
+  (e: 'confirm', values: NvPickerConfirmEvent[]): void
+  (e: 'cancel', values: NvPickerConfirmEvent[]): void
+}>()
+
+const currentTab = ref<number>(props.activeTab)
+
+watch(
+  () => props.activeTab,
+  (val) => {
+    currentTab.value = val
+  }
+)
+
+const { children } = useChildren(PICKER_GROUP_KEY, {
+  activeTab: currentTab
+})
+
+const rootStyle = computed(() => mergeStyle(props.customStyle))
+
+const showNextButton = computed(
+  () => Boolean(props.nextStepText) && currentTab.value < props.tabs.length - 1
+)
+
+const rightButtonText = computed(() =>
+  showNextButton.value ? props.nextStepText : props.confirmButtonText
+)
+
+const collectChildPayloads = (): NvPickerConfirmEvent[] => {
+  return children.map((child) => {
+    if (child.exposed && typeof child.exposed.getSelectedPayload === 'function') {
+      return child.exposed.getSelectedPayload()
+    }
+    return {
+      selectedValues: [],
+      selectedOptions: [],
+      selectedIndexes: []
+    }
+  })
+}
+
+const onSelectTab = (idx: number) => {
+  currentTab.value = idx
+  emit('update:activeTab', idx)
+}
+
+const onConfirm = () => {
+  if (showNextButton.value) {
+    const nextIdx = currentTab.value + 1
+    currentTab.value = nextIdx
+    emit('update:activeTab', nextIdx)
+    return
+  }
+  emit('confirm', collectChildPayloads())
+}
+
+const onCancel = () => {
+  emit('cancel', collectChildPayloads())
+}
+</script>
+
+<style lang="scss">
+.nv-picker-group {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  background-color: var(--nv-background-2, #ffffff);
+}
+
+.nv-picker-group__toolbar {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  height: 44px;
+  padding: 0 16px;
+  box-sizing: border-box;
+}
+
+.nv-picker-group__action {
+  min-width: 48px;
+  height: 44px;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: flex-start;
+}
+
+.nv-picker-group__action--right {
+  justify-content: flex-end;
+}
+
+.nv-picker-group__cancel {
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--nv-text-color-2, #969799);
+}
+
+.nv-picker-group__confirm {
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 500;
+  color: var(--nv-primary-color, #1989fa);
+}
+
+.nv-picker-group__title {
+  flex: 1;
+  font-size: 16px;
+  line-height: 22px;
+  font-weight: 600;
+  color: var(--nv-text-color, #323233);
+  text-align: center;
+  padding: 0 8px;
+}
+
+.nv-picker-group__tabs {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  height: 44px;
+  padding: 0 12px;
+  border-bottom-width: 1px;
+  border-bottom-style: solid;
+  border-bottom-color: var(--nv-border-color, #ebedf0);
+  box-sizing: border-box;
+}
+
+.nv-picker-group__tab {
+  position: relative;
+  flex: 1;
+  height: 44px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 0 6px;
+}
+
+.nv-picker-group__tab-text {
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--nv-text-color-2, #969799);
+  text-align: center;
+}
+
+.nv-picker-group__tab-text--active {
+  font-weight: 600;
+  color: var(--nv-text-color, #323233);
+}
+
+.nv-picker-group__tab-line {
+  position: absolute;
+  bottom: 0;
+  width: 36px;
+  height: 3px;
+  border-radius: 999px;
+  background-color: var(--nv-primary-color, #1989fa);
+}
+
+.nv-picker-group__body {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+}
+</style>

@@ -1,0 +1,87 @@
+<template>
+  <view class="nv-grid" :class="rootClasses" :style="rootStyle">
+    <slot />
+  </view>
+</template>
+
+<script setup lang="ts">
+import { computed } from 'vue'
+import { useChildren } from '../../common/composables/useRelation'
+import { addUnit, mergeStyle, type Numeric, type StyleInput } from '../../common/utils/style'
+import { GRID_KEY, type NvGridDirection } from './context'
+
+defineOptions({
+  name: 'NvGrid',
+  externalClasses: ['custom-class']
+})
+
+const props = withDefaults(
+  defineProps<{
+    columnNum?: Numeric
+    iconSize?: Numeric
+    gutter?: Numeric
+    border?: boolean
+    center?: boolean
+    square?: boolean
+    clickable?: boolean
+    direction?: NvGridDirection
+    reverse?: boolean
+    customClass?: string
+    customStyle?: StyleInput
+  }>(),
+  {
+    columnNum: 4,
+    iconSize: 28,
+    gutter: 0,
+    border: true,
+    center: true,
+    square: false,
+    clickable: false,
+    direction: 'vertical',
+    reverse: false,
+    customClass: '',
+    customStyle: ''
+  }
+)
+
+useChildren(GRID_KEY, props)
+
+const hasGutter = computed(() => {
+  const num = parseFloat(String(props.gutter))
+  return !Number.isNaN(num) && num > 0
+})
+
+const rootClasses = computed(() => {
+  const list: string[] = []
+  if (props.border && !hasGutter.value) {
+    list.push('nv-grid--border')
+  }
+  if (props.customClass) list.push(props.customClass)
+  return list
+})
+
+const rootStyle = computed(() =>
+  mergeStyle(
+    {
+      paddingLeft: hasGutter.value ? addUnit(props.gutter) : undefined
+    },
+    props.customStyle
+  )
+)
+</script>
+
+<style lang="scss">
+.nv-grid {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.nv-grid--border {
+  border-top-width: 0.5px;
+  border-top-style: solid;
+  border-top-color: var(--nv-border-color, #ebedf0);
+}
+</style>

@@ -1,0 +1,220 @@
+<template>
+  <scroll-view class="page-scroll" scroll-y>
+    <nv-config-provider>
+      <view class="page-body">
+        <view v-if="isShow('address-edit')" class="sec">
+          <text class="sec-title">AddressEdit 地址编辑</text>
+          <view class="card-nopad">
+            <nv-address-edit show-set-default show-delete @save="showSuccessToast('地址已保存')" @delete="showToast('已删除')" />
+          </view>
+        </view>
+
+        <view v-if="isShow('address-list')" class="sec">
+          <text class="sec-title">AddressList 地址列表</text>
+          <nv-address-list
+            v-model="chosenAddr"
+            :list="addrList"
+            default-tag-text="默认"
+            @add="showToast('点击新增地址')"
+          />
+        </view>
+
+        <view v-if="isShow('area')" class="sec">
+          <text class="sec-title">Area 省市区选择（当前编码：{{ areaCode }}）</text>
+          <view class="card-nopad">
+            <nv-area v-model="areaCode" @confirm="onAreaConfirm" />
+          </view>
+        </view>
+
+        <view v-if="isShow('card')" class="sec">
+          <text class="sec-title">Card 商品卡片</text>
+          <nv-card
+            num="2"
+            price="29.90"
+            origin-price="59.00"
+            desc="uni-app x 蒸汽模式全端通用商品卡片"
+            title="Nova UI 旗舰版组件库示例商品"
+            tag="热卖"
+            thumb="/static/logo.png"
+          />
+        </view>
+
+        <view v-if="isShow('contact-card')" class="sec">
+          <text class="sec-title">ContactCard 联系人卡片</text>
+          <nv-contact-card type="add" @click="showToast('添加联系人')" />
+          <view class="gap-sm" />
+          <nv-contact-card type="edit" name="张三" tel="13800138000" @click="showToast('编辑联系人')" />
+        </view>
+
+        <view v-if="isShow('contact-edit')" class="sec">
+          <text class="sec-title">ContactEdit 联系人编辑</text>
+          <view class="card-nopad">
+            <nv-contact-edit
+              :contact-info="{ name: '张三', tel: '13800138000' }"
+              is-edit
+              show-set-default
+              @save="showSuccessToast('联系人已保存')"
+              @delete="showToast('已删除')"
+            />
+          </view>
+        </view>
+
+        <view v-if="isShow('contact-list')" class="sec">
+          <text class="sec-title">ContactList 联系人列表</text>
+          <nv-contact-list v-model="chosenContact" :list="contactList" @add="showToast('新建联系人')" />
+        </view>
+
+        <view v-if="isShow('coupon')" class="sec">
+          <text class="sec-title">Coupon 优惠券单元格 &amp; 优惠券列表</text>
+          <nv-coupon-cell
+            :coupons="coupons"
+            :chosen-coupon="chosenCoupon"
+            @click="showCoupon = true"
+          />
+          <view class="gap-md" />
+          <view class="card-nopad">
+            <nv-coupon-list
+              :coupons="coupons"
+              :disabled-coupons="disabledCoupons"
+              :chosen-coupon="chosenCoupon"
+              @change="onCouponChange"
+            />
+          </view>
+        </view>
+
+        <view v-if="isShow('submit-bar')" class="sec">
+          <text class="sec-title">SubmitBar 提交订单栏</text>
+          <nv-submit-bar
+            :price="3050"
+            button-text="提交订单"
+            tip="你的收货地址支持同城配送"
+            :fixed="false"
+            :safe-area-inset-bottom="false"
+            @submit="showSuccessToast('已提交订单')"
+          />
+        </view>
+      </view>
+
+      <nv-popup v-model:show="showCoupon" position="bottom" round>
+        <nv-coupon-list
+          :coupons="coupons"
+          :disabled-coupons="disabledCoupons"
+          :chosen-coupon="chosenCoupon"
+          @change="onCouponChange"
+        />
+      </nv-popup>
+
+      <nv-portal />
+    </nv-config-provider>
+  </scroll-view>
+</template>
+
+<script setup lang="ts">
+import { ref } from 'vue'
+import { onLoad } from '@dcloudio/uni-app'
+import { showSuccessToast, showToast } from '@/uni_modules/nova-ui/index'
+
+const activeComp = ref('')
+const isShow = (key: string) => !activeComp.value || activeComp.value === key
+
+onLoad((options) => {
+  const comp = options?.comp ? decodeURIComponent(String(options.comp)) : ''
+  const title = options?.title ? decodeURIComponent(String(options.title)) : ''
+  activeComp.value = comp
+  if (title) {
+    uni.setNavigationBarTitle({ title })
+  }
+})
+
+const showCoupon = ref(false)
+const chosenCoupon = ref(0)
+const coupons = [
+  {
+    id: '1',
+    name: '新客满减券',
+    condition: '无使用门槛\n最多优惠12元',
+    value: 150,
+    valueDesc: '1.5',
+    unitDesc: '元',
+    startAt: 1700000000,
+    endAt: 1800000000
+  }
+]
+const disabledCoupons = [
+  {
+    id: '2',
+    name: '已过期券',
+    condition: '满100元可用',
+    reason: '未达到使用门槛',
+    value: 1000,
+    valueDesc: '10',
+    unitDesc: '元'
+  }
+]
+
+const chosenContact = ref('1')
+const contactList = [
+  { id: '1', name: '张三', tel: '13800138000', isDefault: true },
+  { id: '2', name: '李四', tel: '13900139000' }
+]
+
+const chosenAddr = ref('1')
+const addrList = [
+  {
+    id: '1',
+    name: '张三',
+    tel: '13800138000',
+    address: '浙江省杭州市西湖区文三路 138 号',
+    isDefault: true
+  }
+]
+const areaCode = ref('330106')
+
+const onCouponChange = (idx: number) => {
+  chosenCoupon.value = idx
+  showCoupon.value = false
+}
+const onAreaConfirm = () => showToast(`已选地区编码：${areaCode.value}`)
+</script>
+
+<style lang="scss">
+.page-scroll {
+  flex: 1;
+  height: 100%;
+}
+
+.page-body {
+  display: flex;
+  flex-direction: column;
+  padding-bottom: 60px;
+}
+
+.sec {
+  padding: 14px 16px 4px 16px;
+  display: flex;
+  flex-direction: column;
+}
+
+.sec-title {
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--nv-text-color-2, #969799);
+  margin-bottom: 10px;
+}
+
+.card-nopad {
+  border-radius: 8px;
+  background-color: var(--nv-background-2, #ffffff);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.gap-sm {
+  height: 10px;
+}
+
+.gap-md {
+  height: 14px;
+}
+</style>

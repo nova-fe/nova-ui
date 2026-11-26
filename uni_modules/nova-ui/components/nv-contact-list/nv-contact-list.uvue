@@ -1,0 +1,273 @@
+<template>
+  <view
+    class="nv-contact-list"
+    :class="[fixed ? 'nv-contact-list--fixed-pad' : '', customClass]"
+    :style="rootStyle"
+  >
+    <view class="nv-contact-list__group">
+      <view
+        v-for="(item, index) in list"
+        :key="String(item.id)"
+        class="nv-contact-list__item"
+        hover-class="nv-contact-list__item--active"
+        :hover-stay-time="80"
+        @click="onSelect(item, index)"
+      >
+        <view class="nv-contact-list__row">
+          <view
+            class="nv-contact-list__edit"
+            hover-class="nv-contact-list__edit--active"
+            :hover-stay-time="80"
+            @click.stop="onEdit(item, index)"
+          >
+            <nv-icon name="edit" :size="18" color="#969799" />
+          </view>
+
+          <view class="nv-contact-list__content">
+            <text class="nv-contact-list__text" :max-lines="1">{{ item.name }}，{{ item.tel }}</text>
+            <view v-if="item.isDefault" class="nv-contact-list__tag-wrap">
+              <nv-tag type="danger" round :text="defaultTagText" />
+            </view>
+          </view>
+
+          <view class="nv-contact-list__radio-wrap">
+            <view
+              class="nv-contact-list__radio"
+              :class="[isSelected(item.id) ? 'nv-contact-list__radio--checked' : '']"
+            >
+              <nv-icon
+                v-if="isSelected(item.id)"
+                name="success"
+                :size="12"
+                color="#ffffff"
+              />
+            </view>
+          </view>
+        </view>
+
+        <view v-if="index < list.length - 1" class="nv-contact-list__hairline" />
+      </view>
+    </view>
+
+    <view
+      class="nv-contact-list__bottom"
+      :class="[
+        fixed ? 'nv-contact-list__bottom--fixed' : '',
+        fixed && safeAreaInsetBottom ? 'nv-contact-list__bottom--safe' : ''
+      ]"
+    >
+      <nv-button
+        type="danger"
+        round
+        block
+        :text="addText"
+        @click="onAdd"
+      />
+    </view>
+  </view>
+</template>
+
+<script setup lang="ts">
+import { computed } from 'vue'
+import { mergeStyle, type Numeric, type StyleInput } from '../../common/utils/style'
+
+export interface NvContactListItem {
+  id: Numeric
+  name: string
+  tel: string
+  isDefault?: boolean
+}
+
+defineOptions({
+  name: 'NvContactList',
+  externalClasses: ['custom-class']
+})
+
+const props = withDefaults(
+  defineProps<{
+    modelValue?: Numeric
+    list?: NvContactListItem[]
+    addText?: string
+    defaultTagText?: string
+    fixed?: boolean
+    safeAreaInsetBottom?: boolean
+    customClass?: string
+    customStyle?: StyleInput
+  }>(),
+  {
+    modelValue: '',
+    list: () => [],
+    addText: '新建联系人',
+    defaultTagText: '默认',
+    fixed: false,
+    safeAreaInsetBottom: true,
+    customClass: '',
+    customStyle: ''
+  }
+)
+
+const emit = defineEmits<{
+  (e: 'update:modelValue', id: Numeric): void
+  (e: 'add'): void
+  (e: 'edit', item: NvContactListItem, index: number): void
+  (e: 'select', item: NvContactListItem, index: number): void
+}>()
+
+const rootStyle = computed(() => mergeStyle(props.customStyle))
+
+const isSelected = (id: Numeric): boolean => String(props.modelValue) === String(id)
+
+const onSelect = (item: NvContactListItem, index: number) => {
+  emit('update:modelValue', item.id)
+  emit('select', item, index)
+}
+
+const onEdit = (item: NvContactListItem, index: number) => {
+  emit('edit', item, index)
+}
+
+const onAdd = () => {
+  emit('add')
+}
+</script>
+
+<style lang="scss">
+.nv-contact-list {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.nv-contact-list--fixed-pad {
+  padding-bottom: 80px;
+}
+
+.nv-contact-list__group {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  background-color: var(--nv-background-2, #ffffff);
+}
+
+.nv-contact-list__item {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  padding: 14px 16px;
+  box-sizing: border-box;
+  background-color: var(--nv-background-2, #ffffff);
+}
+
+.nv-contact-list__item--active {
+  background-color: var(--nv-active-color, #f2f3f5);
+}
+
+.nv-contact-list__row {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  width: 100%;
+}
+
+.nv-contact-list__edit {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  margin-right: 10px;
+  flex-shrink: 0;
+}
+
+.nv-contact-list__edit--active {
+  opacity: 0.6;
+}
+
+.nv-contact-list__content {
+  flex: 1;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  flex-wrap: wrap;
+  min-width: 0;
+  margin-right: 12px;
+}
+
+.nv-contact-list__text {
+  font-size: 14px;
+  line-height: 22px;
+  color: var(--nv-text-color, #323233);
+  margin-right: 8px;
+}
+
+.nv-contact-list__tag-wrap {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+}
+
+.nv-contact-list__radio-wrap {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.nv-contact-list__radio {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 999px;
+  border-width: 1px;
+  border-style: solid;
+  border-color: var(--nv-text-color-3, #c8c9cc);
+  background-color: var(--nv-background-2, #ffffff);
+  box-sizing: border-box;
+}
+
+.nv-contact-list__radio--checked {
+  border-color: var(--nv-danger-color, #ee0a24);
+  background-color: var(--nv-danger-color, #ee0a24);
+}
+
+.nv-contact-list__hairline {
+  position: absolute;
+  left: 16px;
+  right: 16px;
+  bottom: 0;
+  height: 0.5px;
+  background-color: var(--nv-border-color, #ebedf0);
+}
+
+.nv-contact-list__bottom {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  padding: 16px;
+  box-sizing: border-box;
+}
+
+.nv-contact-list__bottom--fixed {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  padding: 8px 16px;
+  background-color: var(--nv-background-2, #ffffff);
+  border-top-width: 0.5px;
+  border-top-style: solid;
+  border-top-color: var(--nv-border-color, #ebedf0);
+  z-index: 100;
+}
+
+.nv-contact-list__bottom--safe {
+  padding-bottom: var(--uni-safe-area-inset-bottom, 8px);
+}
+</style>

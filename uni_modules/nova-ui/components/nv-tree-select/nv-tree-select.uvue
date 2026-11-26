@@ -1,0 +1,270 @@
+<template>
+  <view class="nv-tree-select" :class="[customClass]" :style="rootStyle">
+    <scroll-view class="nv-tree-select__nav" :scroll-y="true">
+      <view
+        v-for="(item, idx) in items"
+        :key="idx"
+        class="nv-tree-select__nav-item"
+        :class="[
+          idx === mainActiveIndex ? 'nv-tree-select__nav-item--active' : '',
+          item.disabled ? 'nv-tree-select__nav-item--disabled' : '',
+          item.className || ''
+        ]"
+        @click="onClickNav(item, idx)"
+      >
+        <view v-if="idx === mainActiveIndex" class="nv-tree-select__nav-indicator" />
+        <nv-badge :dot="item.dot" :content="item.badge">
+          <text
+            class="nv-tree-select__nav-text"
+            :class="[
+              idx === mainActiveIndex ? 'nv-tree-select__nav-text--active' : '',
+              item.disabled ? 'nv-tree-select__nav-text--disabled' : ''
+            ]"
+            :max-lines="1"
+          >{{ item.text }}</text>
+        </nv-badge>
+      </view>
+    </scroll-view>
+
+    <scroll-view class="nv-tree-select__content" :scroll-y="true">
+      <slot name="content">
+        <view
+          v-for="child in subItems"
+          :key="String(child.id)"
+          class="nv-tree-select__item"
+          :class="[
+            isActiveItem(child.id) ? 'nv-tree-select__item--active' : '',
+            child.disabled ? 'nv-tree-select__item--disabled' : ''
+          ]"
+          :hover-class="!child.disabled ? 'nv-tree-select__item--hover' : ''"
+          :hover-stay-time="80"
+          @click="onClickItem(child)"
+        >
+          <text
+            class="nv-tree-select__item-text"
+            :class="[
+              isActiveItem(child.id) ? 'nv-tree-select__item-text--active' : '',
+              child.disabled ? 'nv-tree-select__item-text--disabled' : ''
+            ]"
+            :max-lines="1"
+          >{{ child.text }}</text>
+          <nv-icon
+            v-if="isActiveItem(child.id)"
+            :name="selectedIcon"
+            :size="16"
+            color="#ee0a24"
+          />
+        </view>
+      </slot>
+    </scroll-view>
+  </view>
+</template>
+
+<script setup lang="ts">
+import { computed } from 'vue'
+import { addUnit, mergeStyle, type Numeric, type StyleInput } from '../../common/utils/style'
+
+export interface NvTreeSelectChild {
+  id: Numeric
+  text: string
+  disabled?: boolean
+}
+
+export interface NvTreeSelectItem {
+  text: string
+  dot?: boolean
+  badge?: Numeric
+  disabled?: boolean
+  className?: string
+  children?: NvTreeSelectChild[]
+}
+
+defineOptions({
+  name: 'NvTreeSelect',
+  externalClasses: ['custom-class']
+})
+
+const props = withDefaults(
+  defineProps<{
+    items?: NvTreeSelectItem[]
+    activeId?: Numeric | Numeric[]
+    mainActiveIndex?: number
+    height?: Numeric
+    max?: Numeric
+    selectedIcon?: string
+    customClass?: string
+    customStyle?: StyleInput
+  }>(),
+  {
+    items: () => [],
+    activeId: 0,
+    mainActiveIndex: 0,
+    height: 300,
+    max: Infinity,
+    selectedIcon: 'success',
+    customClass: '',
+    customStyle: ''
+  }
+)
+
+const emit = defineEmits<{
+  (e: 'update:activeId', value: Numeric | Numeric[]): void
+  (e: 'update:mainActiveIndex', index: number): void
+  (e: 'click-nav', index: number): void
+  (e: 'click-item', item: NvTreeSelectChild): void
+}>()
+
+const isMultiple = computed(() => Array.isArray(props.activeId))
+
+const subItems = computed<NvTreeSelectChild[]>(() => {
+  const activeNav = props.items[props.mainActiveIndex]
+  return activeNav?.children ?? []
+})
+
+const rootStyle = computed(() =>
+  mergeStyle(
+    {
+      height: addUnit(props.height) || '300px'
+    },
+    props.customStyle
+  )
+)
+
+const isActiveItem = (id: Numeric): boolean => {
+  if (Array.isArray(props.activeId)) {
+    return props.activeId.some((item) => String(item) === String(id))
+  }
+  return String(props.activeId) === String(id)
+}
+
+const onClickNav = (item: NvTreeSelectItem, idx: number) => {
+  if (item.disabled) return
+  emit('update:mainActiveIndex', idx)
+  emit('click-nav', idx)
+}
+
+const onClickItem = (item: NvTreeSelectChild) => {
+  if (item.disabled) return
+  const active = isActiveItem(item.id)
+  if (isMultiple.value && Array.isArray(props.activeId)) {
+    const nextList = [...props.activeId]
+    const maxCount = Number(props.max)
+    if (active) {
+      const idx = nextList.findIndex((val) => String(val) === String(item.id))
+      if (idx !== -1) {
+        nextList.splice(idx, 1)
+      }
+      emit('update:activeId', nextList)
+    } else if (nextList.length < maxCount) {
+      nextList.push(item.id)
+      emit('update:activeId', nextList)
+    }
+  } else {
+    emit('update:activeId', item.id)
+  }
+  emit('click-item', item)
+}
+</script>
+
+<style lang="scss">
+.nv-tree-select {
+  display: flex;
+  flex-direction: row;
+  width: 100%;
+  height: 300px;
+  background-color: var(--nv-background-2, #ffffff);
+  overflow: hidden;
+}
+
+.nv-tree-select__nav {
+  flex: 1;
+  height: 100%;
+  background-color: var(--nv-background, #f7f8fa);
+}
+
+.nv-tree-select__nav-item {
+  position: relative;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  padding: 14px 12px;
+  box-sizing: border-box;
+  background-color: var(--nv-background, #f7f8fa);
+  overflow: visible;
+}
+
+.nv-tree-select__nav-item--active {
+  background-color: var(--nv-background-2, #ffffff);
+}
+
+.nv-tree-select__nav-item--disabled {
+  opacity: 0.6;
+}
+
+.nv-tree-select__nav-indicator {
+  position: absolute;
+  top: 50%;
+  left: 0;
+  width: 4px;
+  height: 16px;
+  transform: translateY(-50%);
+  background-color: var(--nv-danger-color, #ee0a24);
+  border-top-right-radius: 2px;
+  border-bottom-right-radius: 2px;
+}
+
+.nv-tree-select__nav-text {
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--nv-text-color, #323233);
+}
+
+.nv-tree-select__nav-text--active {
+  font-weight: 500;
+}
+
+.nv-tree-select__nav-text--disabled {
+  color: var(--nv-text-color-3, #c8c9cc);
+}
+
+.nv-tree-select__content {
+  flex: 2;
+  height: 100%;
+  background-color: var(--nv-background-2, #ffffff);
+}
+
+.nv-tree-select__item {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  height: 48px;
+  padding: 0 16px;
+  box-sizing: border-box;
+}
+
+.nv-tree-select__item--hover {
+  background-color: var(--nv-active-color, #f2f3f5);
+}
+
+.nv-tree-select__item--disabled {
+  opacity: 0.6;
+}
+
+.nv-tree-select__item-text {
+  flex: 1;
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 500;
+  color: var(--nv-text-color, #323233);
+  margin-right: 8px;
+}
+
+.nv-tree-select__item-text--active {
+  color: var(--nv-danger-color, #ee0a24);
+}
+
+.nv-tree-select__item-text--disabled {
+  color: var(--nv-text-color-3, #c8c9cc);
+}
+</style>

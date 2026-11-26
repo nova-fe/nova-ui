@@ -1,0 +1,59 @@
+<template>
+  <view class="nv-sidebar" :class="[customClass]" :style="rootStyle">
+    <slot />
+  </view>
+</template>
+
+<script setup lang="ts">
+import { computed } from 'vue'
+import { useChildren } from '../../common/composables/useRelation'
+import { mergeStyle, type Numeric, type StyleInput } from '../../common/utils/style'
+import { SIDEBAR_KEY } from './context'
+
+defineOptions({
+  name: 'NvSidebar',
+  externalClasses: ['custom-class']
+})
+
+const props = withDefaults(
+  defineProps<{
+    modelValue?: Numeric
+    customClass?: string
+    customStyle?: StyleInput
+  }>(),
+  {
+    modelValue: 0,
+    customClass: '',
+    customStyle: ''
+  }
+)
+
+const emit = defineEmits<{
+  (e: 'update:modelValue', index: number): void
+  (e: 'change', index: number): void
+}>()
+
+const setActive = (index: number) => {
+  if (Number(props.modelValue) !== index) {
+    emit('update:modelValue', index)
+    emit('change', index)
+  }
+}
+
+useChildren(SIDEBAR_KEY, {
+  getActive: () => props.modelValue,
+  setActive
+})
+
+const rootStyle = computed(() => mergeStyle(props.customStyle))
+</script>
+
+<style lang="scss">
+.nv-sidebar {
+  display: flex;
+  flex-direction: column;
+  width: 80px;
+  background-color: var(--nv-background, #f7f8fa);
+  overflow: visible;
+}
+</style>

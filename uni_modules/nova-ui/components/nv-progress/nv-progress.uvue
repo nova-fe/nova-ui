@@ -1,0 +1,146 @@
+<template>
+  <view class="nv-progress-wrap" :class="[customClass]" :style="wrapStyle">
+    <view class="nv-progress" :style="trackStyle">
+      <view class="nv-progress__portion" :style="portionStyle" />
+    </view>
+    <view v-if="showPivot && displayPivotText" class="nv-progress__pivot" :style="pivotStyle">
+      <text class="nv-progress__pivot-text" :style="pivotTextStyle">{{ displayPivotText }}</text>
+    </view>
+  </view>
+</template>
+
+<script setup lang="ts">
+import { computed } from 'vue'
+import { addUnit, mergeStyle, type Numeric, type StyleInput } from '../../common/utils/style'
+
+defineOptions({
+  name: 'NvProgress',
+  externalClasses: ['custom-class']
+})
+
+const props = withDefaults(
+  defineProps<{
+    percentage?: Numeric
+    strokeWidth?: Numeric
+    color?: string
+    trackColor?: string
+    pivotText?: string
+    pivotColor?: string
+    textColor?: string
+    inactive?: boolean
+    showPivot?: boolean
+    customClass?: string
+    customStyle?: StyleInput
+  }>(),
+  {
+    percentage: 0,
+    strokeWidth: 4,
+    color: '',
+    trackColor: '',
+    pivotText: '',
+    pivotColor: '',
+    textColor: '#ffffff',
+    inactive: false,
+    showPivot: true,
+    customClass: '',
+    customStyle: ''
+  }
+)
+
+const clampedPercentage = computed(() => {
+  const num = Number(props.percentage)
+  if (Number.isNaN(num)) return 0
+  return Math.min(Math.max(num, 0), 100)
+})
+
+const resolvedColor = computed(() => {
+  if (props.inactive) return '#cacaca'
+  return props.color || '#1989fa'
+})
+
+const displayPivotText = computed(() => {
+  if (props.pivotText !== '') return props.pivotText
+  return `${clampedPercentage.value}%`
+})
+
+const wrapStyle = computed(() => mergeStyle(props.customStyle))
+
+const trackStyle = computed(() =>
+  mergeStyle({
+    height: addUnit(props.strokeWidth) || '4px',
+    backgroundColor: props.trackColor || undefined
+  })
+)
+
+const portionStyle = computed(() =>
+  mergeStyle({
+    width: `${clampedPercentage.value}%`,
+    backgroundColor: resolvedColor.value
+  })
+)
+
+const pivotStyle = computed(() =>
+  mergeStyle({
+    left: `${clampedPercentage.value}%`,
+    backgroundColor: props.pivotColor || resolvedColor.value,
+    transform: `translate(-${clampedPercentage.value}%, -50%)`
+  })
+)
+
+const pivotTextStyle = computed(() =>
+  mergeStyle({
+    color: props.textColor || '#ffffff'
+  })
+)
+</script>
+
+<style lang="scss">
+.nv-progress-wrap {
+  position: relative;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  width: 100%;
+  min-height: 20px;
+  overflow: visible;
+}
+
+.nv-progress {
+  position: relative;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  width: 100%;
+  height: 4px;
+  border-radius: 999px;
+  background-color: var(--nv-gray-3, #ebedf0);
+  overflow: hidden;
+}
+
+.nv-progress__portion {
+  height: 100%;
+  border-radius: 999px;
+  background-color: var(--nv-primary-color, #1989fa);
+  transition-property: width;
+  transition-duration: 0.3s;
+}
+
+.nv-progress__pivot {
+  position: absolute;
+  top: 50%;
+  padding: 0 5px;
+  border-radius: 999px;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  transition-property: left, transform;
+  transition-duration: 0.3s;
+}
+
+.nv-progress__pivot-text {
+  font-size: 10px;
+  line-height: 16px;
+  color: #ffffff;
+}
+</style>

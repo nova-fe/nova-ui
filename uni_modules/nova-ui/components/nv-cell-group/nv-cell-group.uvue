@@ -1,0 +1,96 @@
+<template>
+  <view class="nv-cell-group-wrapper" :class="[customClass]" :style="rootStyle">
+    <view v-if="title || $slots.title" class="nv-cell-group__title" :class="[inset ? 'nv-cell-group__title--inset' : '']">
+      <slot name="title">
+        <text class="nv-cell-group__title-text">{{ title }}</text>
+      </slot>
+    </view>
+    <view
+      class="nv-cell-group"
+      :class="[
+        inset ? 'nv-cell-group--inset' : '',
+        border && !inset ? 'nv-cell-group--border' : ''
+      ]"
+    >
+      <slot />
+    </view>
+  </view>
+</template>
+
+<script setup lang="ts">
+import { computed } from 'vue'
+import { useChildren } from '../../common/composables/useRelation'
+import { mergeStyle, type StyleInput } from '../../common/utils/style'
+import { CELL_GROUP_KEY } from './context'
+
+defineOptions({
+  name: 'NvCellGroup',
+  externalClasses: ['custom-class']
+})
+
+const props = withDefaults(
+  defineProps<{
+    title?: string
+    inset?: boolean
+    border?: boolean
+    customClass?: string
+    customStyle?: StyleInput
+  }>(),
+  {
+    title: '',
+    inset: false,
+    border: true,
+    customClass: '',
+    customStyle: ''
+  }
+)
+
+useChildren(CELL_GROUP_KEY, props)
+
+const rootStyle = computed(() => mergeStyle(props.customStyle))
+</script>
+
+<style lang="scss">
+.nv-cell-group-wrapper {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+}
+
+.nv-cell-group__title {
+  padding: 16px 16px 8px 16px;
+}
+
+.nv-cell-group__title--inset {
+  padding: 16px 32px 8px 32px;
+}
+
+.nv-cell-group__title-text {
+  font-size: 14px;
+  line-height: 18px;
+  color: var(--nv-text-color-2, #969799);
+}
+
+.nv-cell-group {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  background-color: var(--nv-cell-background, #ffffff);
+}
+
+.nv-cell-group--inset {
+  width: auto;
+  margin: 0 16px;
+  border-radius: var(--nv-radius-lg, 8px);
+  overflow: hidden;
+}
+
+.nv-cell-group--border {
+  border-top-width: 0.5px;
+  border-top-style: solid;
+  border-top-color: var(--nv-cell-border-color, #ebedf0);
+  border-bottom-width: 0.5px;
+  border-bottom-style: solid;
+  border-bottom-color: var(--nv-cell-border-color, #ebedf0);
+}
+</style>

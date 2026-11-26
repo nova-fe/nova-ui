@@ -1,0 +1,86 @@
+<template>
+  <view
+    class="nv-radio-group"
+    :class="rootClasses"
+    :style="rootStyle"
+  >
+    <slot />
+  </view>
+</template>
+
+<script setup lang="ts">
+import { computed } from 'vue'
+import { useChildren } from '../../common/composables/useRelation'
+import { mergeStyle, type Numeric, type StyleInput } from '../../common/utils/style'
+import {
+  RADIO_GROUP_KEY,
+  type NvRadioGroupDirection,
+  type NvRadioShape
+} from './context'
+
+defineOptions({
+  name: 'NvRadioGroup',
+  externalClasses: ['custom-class']
+})
+
+const props = withDefaults(
+  defineProps<{
+    modelValue?: unknown
+    disabled?: boolean
+    direction?: NvRadioGroupDirection
+    iconSize?: Numeric
+    checkedColor?: string
+    shape?: NvRadioShape
+    customClass?: string
+    customStyle?: StyleInput
+  }>(),
+  {
+    modelValue: '',
+    disabled: false,
+    direction: 'vertical',
+    iconSize: 20,
+    checkedColor: '',
+    shape: 'round',
+    customClass: '',
+    customStyle: ''
+  }
+)
+
+const emit = defineEmits<{
+  (e: 'update:modelValue', value: unknown): void
+  (e: 'change', value: unknown): void
+}>()
+
+const updateValue = (value: unknown) => {
+  emit('update:modelValue', value)
+  emit('change', value)
+}
+
+useChildren(RADIO_GROUP_KEY, props, { updateValue })
+
+const rootClasses = computed(() => {
+  const list: string[] = [`nv-radio-group--${props.direction}`]
+  if (props.customClass) list.push(props.customClass)
+  return list
+})
+
+const rootStyle = computed(() => mergeStyle(props.customStyle))
+</script>
+
+<style lang="scss">
+.nv-radio-group {
+  display: flex;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.nv-radio-group--vertical {
+  flex-direction: column;
+}
+
+.nv-radio-group--horizontal {
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+}
+</style>

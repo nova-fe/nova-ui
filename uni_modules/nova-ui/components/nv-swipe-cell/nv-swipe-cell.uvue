@@ -1,0 +1,328 @@
+<template>
+  <view
+    class="nv-swipe-cell"
+    :class="[customClass]"
+    :style="rootStyle"
+    @touchstart="onTouchStart"
+    @touchmove="onTouchMove"
+    @touchend="onTouchEnd"
+    @touchcancel="onTouchEnd"
+  >
+    <view class="nv-swipe-cell__wrapper" :style="wrapperStyle">
+      <view
+        v-if="hasLeftSlot"
+        :id="leftSlotId"
+        class="nv-swipe-cell__left"
+        :style="leftSlotStyle"
+        @click.stop="onClickPart('left')"
+      >
+        <slot name="left" />
+      </view>
+
+      <view class="nv-swipe-cell__content" @click="onClickPart('cell')">
+        <slot />
+      </view>
+
+      <view
+        v-if="hasRightSlot"
+        :id="rightSlotId"
+        class="nv-swipe-cell__right"
+        :style="rightSlotStyle"
+        @click.stop="onClickPart('right')"
+      >
+        <slot name="right" />
+      </view>
+    </view>
+  </view>
+</template>
+
+<script setup lang="ts">
+import { computed, getCurrentInstance, onMounted, ref, useSlots } from 'vue'
+import { useId } from '../../common/composables/useId'
+import { useTouch } from '../../common/composables/useTouch'
+import { mergeStyle, type Numeric, type StyleInput } from '../../common/utils/style'
+
+export type NvSwipeCellSide = 'left' | 'right'
+export type NvSwipeCellPosition = 'left' | 'right' | 'cell' | 'outside'
+
+export interface NvSwipeCellCloseDetail {
+  name: Numeric
+  position: NvSwipeCellPosition
+}
+
+defineOptions({
+  name: 'NvSwipeCell',
+  externalClasses: ['custom-class']
+})
+
+const props = withDefaults(
+  defineProps<{
+    name?: Numeric
+    leftWidth?: Numeric
+    rightWidth?: Numeric
+    disabled?: boolean
+    beforeClose?: (detail: NvSwipeCellCloseDetail) => boolean | Promise<boolean>
+    customClass?: string
+    customStyle?: StyleInput
+  }>(),
+  {
+    name: '',
+    leftWidth: 0,
+    rightWidth: 0,
+    disabled: false,
+    beforeClose: undefined,
+    customClass: '',
+    customStyle: ''
+  }
+)
+
+const emit = defineEmits<{
+  (e: 'open', detail: { name: Numeric; position: NvSwipeCellSide }): void
+  (e: 'close', detail: NvSwipeCellCloseDetail): void
+  (e: 'click', position: NvSwipeCellPosition): void
+}>()
+
+const slots = useSlots()
+const instance = getCurrentInstance()
+const touch = useTouch()
+
+const offset = ref(0)
+const dragging = ref(false)
+const measuredLeftWidth = ref(0)
+const measuredRightWidth = ref(0)
+
+let startOffset = 0
+let openedSide: NvSwipeCellSide | '' = ''
+let lockClick = false
+let closing = false
+
+const hasLeftSlot = computed(() => Boolean(slots.left))
+const hasRightSlot = computed(() => Boolean(slots.right))
+
+const parseWidth = (val: Numeric): number => {
+  const num = Number(val)
+  return Number.isNaN(num) || num <= 0 ? 0 : num
+}
+
+const actualLeftWidth = computed(() => {
+  const explicit = parseWidth(props.leftWidth)
+  if (explicit > 0) return explicit
+  if (!hasLeftSlot.value) return 0
+  return measuredLeftWidth.value > 0 ? measuredLeftWidth.value : 64
+})
+
+const actualRightWidth = computed(() => {
+  const explicit = parseWidth(props.rightWidth)
+  if (explicit > 0) return explicit
+  if (!hasRightSlot.value) return 0
+  return measuredRightWidth.value > 0 ? measuredRightWidth.value : 64
+})
+
+const rootStyle = computed(() => mergeStyle(props.customStyle))
+
+const wrapperStyle = computed(() =>
+  mergeStyle({
+    transform: `translate3d(${Math.round(offset.value)}px, 0, 0)`,
+    transition: dragging.value
+      ? 'none'
+      : 'transform 0.3s cubic-bezier(0.18, 0.89, 0.32, 1.0)'
+  })
+)
+
+const leftSlotStyle = computed(() => {
+  const explicit = parseWidth(props.leftWidth)
+  return mergeStyle({
+    width: explicit > 0 ? `${explicit}px` : undefined
+  })
+})
+
+const rightSlotStyle = computed(() => {
+  const explicit = parseWidth(props.rightWidth)
+  return mergeStyle({
+    width: explicit > 0 ? `${explicit}px` : undefined
+  })
+})
+
+const leftSlotId = useId('nv-sc-left')
+const rightSlotId = useId('nv-sc-right')
+
+const measureSlots = () => {
+  try {
+    const query = instance?.proxy
+      ? uni.createSelectorQuery().in(instance.proxy)
+      : uni.createSelectorQuery()
+    if (hasLeftSlot.value && parseWidth(props.leftWidth) === 0) {
+      query.select(`#${leftSlotId}`).boundingClientRect((rect) => {
+        const box = Array.isArray(rect) ? rect[0] : rect
+        if (box && typeof box.width === 'number' && box.width > 0) {
+          measuredLeftWidth.value = Math.round(box.width)
+        }
+      })
+    }
+    if (hasRightSlot.value && parseWidth(props.rightWidth) === 0) {
+      query.select(`#${rightSlotId}`).boundingClientRect((rect) => {
+        const box = Array.isArray(rect) ? rect[0] : rect
+        if (box && typeof box.width === 'number' && box.width > 0) {
+          measuredRightWidth.value = Math.round(box.width)
+        }
+      })
+    }
+    query.exec()
+  } catch {
+    // fallback to default 64px width when selector query unavailable
+  }
+}
+
+const open = (side: NvSwipeCellSide) => {
+  const targetOffset = side === 'left' ? actualLeftWidth.value : -actualRightWidth.value
+  if (targetOffset === 0) return
+  offset.value = targetOffset
+  if (openedSide !== side) {
+    openedSide = side
+    emit('open', { name: props.name, position: side })
+  }
+}
+
+const close = async (position: NvSwipeCellPosition = 'outside') => {
+  if (closing) return
+  if (offset.value === 0 && openedSide === '') return
+
+  if (props.beforeClose) {
+    closing = true
+    try {
+      const shouldClose = await props.beforeClose({ name: props.name, position })
+      closing = false
+      if (!shouldClose) return
+    } catch {
+      closing = false
+      return
+    }
+  }
+
+  offset.value = 0
+  if (openedSide !== '') {
+    openedSide = ''
+    emit('close', { name: props.name, position })
+  }
+}
+
+const clamp = (val: number, min: number, max: number): number => {
+  return Math.min(max, Math.max(min, val))
+}
+
+const onTouchStart = (event: unknown) => {
+  if (props.disabled) return
+  startOffset = offset.value
+  dragging.value = true
+  lockClick = false
+  touch.start(event as Parameters<typeof touch.start>[0])
+}
+
+const onTouchMove = (event: unknown) => {
+  if (props.disabled || !dragging.value) return
+  touch.move(event as Parameters<typeof touch.move>[0])
+  if (touch.isHorizontal()) {
+    lockClick = true
+    const next = clamp(
+      startOffset + touch.deltaX.value,
+      -actualRightWidth.value,
+      actualLeftWidth.value
+    )
+    offset.value = next
+  }
+}
+
+const onTouchEnd = () => {
+  if (props.disabled || !dragging.value) return
+  dragging.value = false
+
+  if (offset.value > 0 && actualLeftWidth.value > 0) {
+    const threshold =
+      openedSide === 'left' ? actualLeftWidth.value * 0.7 : actualLeftWidth.value * 0.3
+    if (offset.value > threshold) {
+      open('left')
+    } else {
+      close('cell')
+    }
+  } else if (offset.value < 0 && actualRightWidth.value > 0) {
+    const threshold =
+      openedSide === 'right' ? actualRightWidth.value * 0.7 : actualRightWidth.value * 0.3
+    if (-offset.value > threshold) {
+      open('right')
+    } else {
+      close('cell')
+    }
+  } else {
+    offset.value = 0
+    if (openedSide !== '') {
+      openedSide = ''
+      emit('close', { name: props.name, position: 'cell' })
+    }
+  }
+}
+
+const onClickPart = (position: NvSwipeCellPosition) => {
+  if (lockClick) {
+    lockClick = false
+    return
+  }
+  emit('click', position)
+  if (offset.value !== 0) {
+    close(position)
+  }
+}
+
+onMounted(() => {
+  measureSlots()
+})
+
+defineExpose({
+  open,
+  close
+})
+</script>
+
+<style lang="scss">
+.nv-swipe-cell {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  overflow: hidden;
+}
+
+.nv-swipe-cell__wrapper {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+}
+
+.nv-swipe-cell__content {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+}
+
+.nv-swipe-cell__left {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  display: flex;
+  flex-direction: row;
+  align-items: stretch;
+  transform: translate3d(-100%, 0, 0);
+}
+
+.nv-swipe-cell__right {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  right: 0;
+  display: flex;
+  flex-direction: row;
+  align-items: stretch;
+  transform: translate3d(100%, 0, 0);
+}
+</style>

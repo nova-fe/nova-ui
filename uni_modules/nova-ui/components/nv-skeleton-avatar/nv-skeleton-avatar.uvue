@@ -1,0 +1,63 @@
+<template>
+  <view
+    class="nv-skeleton-avatar"
+    :class="[
+      avatarShape === 'round' ? 'nv-skeleton-avatar--round' : 'nv-skeleton-avatar--square',
+      customClass
+    ]"
+    :style="rootStyle"
+  />
+</template>
+
+<script setup lang="ts">
+import { computed } from 'vue'
+import { addUnit, mergeStyle, type Numeric, type StyleInput } from '../../common/utils/style'
+
+defineOptions({
+  name: 'NvSkeletonAvatar',
+  externalClasses: ['custom-class']
+})
+
+const props = withDefaults(
+  defineProps<{
+    avatarSize?: Numeric
+    avatarShape?: 'round' | 'square'
+    customClass?: string
+    customStyle?: StyleInput
+  }>(),
+  {
+    avatarSize: 32,
+    avatarShape: 'round',
+    customClass: '',
+    customStyle: ''
+  }
+)
+
+const rootStyle = computed(() => {
+  const dim = addUnit(props.avatarSize) || '32px'
+  return mergeStyle(
+    {
+      width: dim,
+      height: dim
+    },
+    props.customStyle
+  )
+})
+</script>
+
+<style lang="scss">
+.nv-skeleton-avatar {
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  background-color: var(--nv-active-color, #f2f3f5);
+}
+
+.nv-skeleton-avatar--round {
+  border-radius: 999px;
+}
+
+.nv-skeleton-avatar--square {
+  border-radius: 4px;
+}
+</style>

@@ -1,0 +1,194 @@
+<template>
+  <view
+    class="nv-lazyload"
+    :class="[customClass]"
+    :style="rootStyle"
+    @click="onClick"
+  >
+    <view
+      v-if="!loaded && !hasError"
+      class="nv-lazyload__placeholder"
+      :style="placeholderStyle"
+    >
+      <slot name="loading">
+        <view class="nv-lazyload__shimmer" />
+      </slot>
+    </view>
+
+    <view v-if="hasError" class="nv-lazyload__error" :style="placeholderStyle">
+      <slot name="error">
+        <nv-icon name="photo-o" :size="24" color="#c8c9cc" />
+      </slot>
+    </view>
+
+    <image
+      v-if="src && !hasError"
+      class="nv-lazyload__image"
+      :class="[loaded ? 'nv-lazyload__image--loaded' : '']"
+      :src="src"
+      :mode="mode"
+      :lazy-load="lazyLoad"
+      :style="imageStyle"
+      @load="onLoad"
+      @error="onError"
+    />
+  </view>
+</template>
+
+<script setup lang="ts">
+import { computed, ref, watch } from 'vue'
+import { addUnit, mergeStyle, type Numeric, type StyleInput } from '../../common/utils/style'
+
+defineOptions({
+  name: 'NvLazyload',
+  externalClasses: ['custom-class']
+})
+
+const props = withDefaults(
+  defineProps<{
+    src?: string
+    width?: Numeric
+    height?: Numeric
+    mode?: string
+    radius?: Numeric
+    placeholderColor?: string
+    lazyLoad?: boolean
+    customClass?: string
+    customStyle?: StyleInput
+  }>(),
+  {
+    src: '',
+    width: '100%',
+    height: 160,
+    mode: 'aspectFill',
+    radius: 0,
+    placeholderColor: '#f2f3f5',
+    lazyLoad: true,
+    customClass: '',
+    customStyle: ''
+  }
+)
+
+const emit = defineEmits<{
+  (e: 'load', event: unknown): void
+  (e: 'error', event: unknown): void
+  (e: 'click', event: unknown): void
+}>()
+
+const loaded = ref(false)
+const hasError = ref(false)
+
+watch(
+  () => props.src,
+  () => {
+    loaded.value = false
+    hasError.value = false
+  }
+)
+
+const rootStyle = computed(() =>
+  mergeStyle(
+    {
+      width: addUnit(props.width) || '100%',
+      height: addUnit(props.height) || '160px',
+      borderRadius: addUnit(props.radius) || undefined,
+      backgroundColor: props.placeholderColor
+    },
+    props.customStyle
+  )
+)
+
+const placeholderStyle = computed(() =>
+  mergeStyle({
+    backgroundColor: props.placeholderColor,
+    borderRadius: addUnit(props.radius) || undefined
+  })
+)
+
+const imageStyle = computed(() =>
+  mergeStyle({
+    borderRadius: addUnit(props.radius) || undefined
+  })
+)
+
+const onLoad = (event: unknown) => {
+  loaded.value = true
+  hasError.value = false
+  emit('load', event)
+}
+
+const onError = (event: unknown) => {
+  loaded.value = false
+  hasError.value = true
+  emit('error', event)
+}
+
+const onClick = (event: unknown) => {
+  emit('click', event)
+}
+</script>
+
+<style lang="scss">
+.nv-lazyload {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background-color: var(--nv-gray-2, #f2f3f5);
+}
+
+.nv-lazyload__placeholder {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+
+.nv-lazyload__shimmer {
+  width: 100%;
+  height: 100%;
+  background-color: var(--nv-gray-2, #f2f3f5);
+  animation: nv-lazyload-pulse 1.4s ease-in-out infinite;
+}
+
+.nv-lazyload__error {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+
+.nv-lazyload__image {
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  transition-property: opacity;
+  transition-duration: 0.3s;
+}
+
+.nv-lazyload__image--loaded {
+  opacity: 1;
+}
+
+@keyframes nv-lazyload-pulse {
+  0% {
+    opacity: 0.55;
+  }
+  50% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0.55;
+  }
+}
+</style>

@@ -1,0 +1,481 @@
+<template>
+  <scroll-view class="page-scroll" scroll-y>
+    <nv-config-provider>
+      <view class="page-body">
+        <!-- Calendar -->
+        <view v-if="isShow('calendar')" class="sec">
+          <text class="sec-title">Calendar 日历（支持农历 / 传统节日 / 二十四节气）</text>
+          <nv-cell-group inset>
+            <nv-cell title="显示农历与节气" center>
+              <nv-switch v-model="showCalendarLunar" size="22" />
+            </nv-cell>
+            <nv-cell title="选择单个日期" :value="calSingleText" is-link @click="openCal('single')" />
+            <nv-cell title="选择多个日期" :value="calMultiText" is-link @click="openCal('multiple')" />
+            <nv-cell title="选择日期区间" :value="calRangeText" is-link @click="openCal('range')" />
+          </nv-cell-group>
+          <view class="gap-md" />
+          <text class="sec-title">平铺展示日历（poppable = false）</text>
+          <view class="card-nopad">
+            <nv-calendar
+              :poppable="false"
+              :show-confirm="false"
+              :show-lunar="showCalendarLunar"
+              min-date="2025-01-01"
+              max-date="2027-12-31"
+              title="日历平铺展示"
+              @select="onInlineCalSelect"
+            />
+          </view>
+        </view>
+
+        <!-- Cascader -->
+        <view v-if="isShow('cascader')" class="sec">
+          <text class="sec-title">Cascader 级联选择</text>
+          <nv-cell-group inset>
+            <nv-cell title="弹窗选择地区" :value="cascaderText" is-link @click="showCascader = true" />
+          </nv-cell-group>
+          <view class="gap-md" />
+          <text class="sec-title">直接展示级联面板</text>
+          <view class="card-nopad">
+            <nv-cascader
+              v-model="cascaderVal"
+              title="请选择所在地区"
+              :closeable="false"
+              :options="cascaderOptions"
+              @finish="onCascaderFinish"
+            />
+          </view>
+        </view>
+
+        <!-- Checkbox -->
+        <view v-if="isShow('checkbox')" class="sec">
+          <text class="sec-title">Checkbox 复选框</text>
+          <view class="card">
+            <nv-checkbox v-model="singleChecked">单独使用复选框</nv-checkbox>
+            <view class="gap-md" />
+            <text class="sub-label">复选框组（当前选中：{{ checkedList.join(', ') || '无' }}）</text>
+            <nv-checkbox-group v-model="checkedList" direction="horizontal">
+              <nv-checkbox name="a">选项 A</nv-checkbox>
+              <nv-checkbox name="b">选项 B</nv-checkbox>
+              <nv-checkbox name="c" shape="square" checked-color="#07c160">方形 C</nv-checkbox>
+            </nv-checkbox-group>
+          </view>
+        </view>
+
+        <!-- DatePicker -->
+        <view v-if="isShow('date-picker')" class="sec">
+          <text class="sec-title">DatePicker 日期选择（当前：{{ dateVal.join('-') }}）</text>
+          <view class="card-nopad">
+            <nv-date-picker
+              v-model="dateVal"
+              title="选择年月日"
+              @confirm="onDateConfirm"
+            />
+          </view>
+        </view>
+
+        <!-- Field -->
+        <view v-if="isShow('field')" class="sec">
+          <text class="sec-title">Field 输入框（文本 / 密码睁闭眼切换 / 清除 / 多行字数统计）</text>
+          <nv-cell-group inset>
+            <nv-field v-model="fieldText" label="文本" placeholder="请输入用户名" clearable />
+            <nv-field v-model="fieldPwd" label="密码" type="password" placeholder="请输入密码（支持显隐切换）" show-password-toggle />
+            <nv-field
+              v-model="remark"
+              label="留言"
+              type="textarea"
+              placeholder="请输入留言内容"
+              :maxlength="50"
+              show-word-limit
+            />
+          </nv-cell-group>
+        </view>
+
+        <!-- Form -->
+        <view v-if="isShow('form')" class="sec">
+          <text class="sec-title">Form 表单校验</text>
+          <nv-form ref="formRef" @submit="onFormSubmit">
+            <nv-cell-group inset>
+              <nv-field
+                v-model="username"
+                name="username"
+                label="用户名"
+                placeholder="请输入用户名（必填）"
+                clearable
+                :rules="[{ required: true, message: '请填写用户名' }]"
+              />
+              <nv-field
+                v-model="phone"
+                name="phone"
+                label="手机号"
+                type="tel"
+                placeholder="请输入 11 位手机号"
+                :rules="[{ pattern: /^1\d{10}$/, message: '请输入正确的 11 位手机号' }]"
+              />
+            </nv-cell-group>
+            <view class="sec-btn">
+              <nv-button type="primary" block round @click="submitForm">提交校验</nv-button>
+            </view>
+          </nv-form>
+        </view>
+
+        <!-- NumberKeyboard -->
+        <view v-if="isShow('number-keyboard')" class="sec">
+          <text class="sec-title">NumberKeyboard 数字键盘（当前输入：{{ kbVal || '空' }}）</text>
+          <nv-cell-group inset>
+            <nv-cell title="弹出默认键盘" is-link @click="showKb = true" />
+          </nv-cell-group>
+        </view>
+
+        <!-- PasswordInput -->
+        <view v-if="isShow('password-input')" class="sec">
+          <text class="sec-title">PasswordInput 密码输入框（点击唤起数字键盘）</text>
+          <nv-password-input :value="pwdVal" info="密码为 6 位数字" :focused="showPwdKb" @focus="showPwdKb = true" />
+        </view>
+
+        <!-- Picker -->
+        <view v-if="isShow('picker')" class="sec">
+          <text class="sec-title">Picker 选择器（当前：{{ pickerVal[0] }}）</text>
+          <view class="card-nopad">
+            <nv-picker
+              v-model="pickerVal"
+              title="选择城市"
+              :columns="pickerCols"
+              @confirm="onPickerConfirm"
+            />
+          </view>
+        </view>
+
+        <!-- PickerGroup -->
+        <view v-if="isShow('picker-group')" class="sec">
+          <text class="sec-title">PickerGroup 选择器组（日期 + 时间分步选择）</text>
+          <view class="card-nopad">
+            <nv-picker-group
+              title="预约时间"
+              :tabs="['选择日期', '选择时间']"
+              next-step-text="下一步"
+              @confirm="showSuccessToast('已确认预约时间')"
+            >
+              <nv-date-picker v-model="dateVal" />
+              <nv-time-picker v-model="timeVal" />
+            </nv-picker-group>
+          </view>
+        </view>
+
+        <!-- Radio -->
+        <view v-if="isShow('radio')" class="sec">
+          <text class="sec-title">Radio 单选框（当前选中：{{ radioVal }}）</text>
+          <view class="card">
+            <nv-radio-group v-model="radioVal" direction="horizontal">
+              <nv-radio name="1">单选 1</nv-radio>
+              <nv-radio name="2">单选 2</nv-radio>
+              <nv-radio name="3" shape="dot" checked-color="#ee0a24">圆点样式</nv-radio>
+            </nv-radio-group>
+          </view>
+        </view>
+
+        <!-- Rate -->
+        <view v-if="isShow('rate')" class="sec">
+          <text class="sec-title">Rate 评分（当前：{{ rateVal }} 星）</text>
+          <view class="card">
+            <nv-rate v-model="rateVal" allow-half :size="24" />
+          </view>
+        </view>
+
+        <!-- Search -->
+        <view v-if="isShow('search')" class="sec">
+          <text class="sec-title">Search 搜索</text>
+          <nv-search v-model="searchVal" show-action placeholder="请输入搜索关键词" @search="onSearch" />
+          <view class="gap-sm" />
+          <nv-search v-model="searchVal" shape="round" background="#4fc08d" placeholder="圆角自定义背景" />
+        </view>
+
+        <!-- Signature -->
+        <view v-if="isShow('signature')" class="sec">
+          <text class="sec-title">Signature 签名（支持手指 / 鼠标直接绘制）</text>
+          <view class="card-nopad">
+            <nv-signature :height="200" @submit="onSignSubmit" />
+          </view>
+        </view>
+
+        <!-- Slider -->
+        <view v-if="isShow('slider')" class="sec">
+          <text class="sec-title">Slider 滑块（当前：{{ sliderVal }}）</text>
+          <view class="card">
+            <nv-slider v-model="sliderVal" />
+            <view class="gap-md" />
+            <text class="sub-label">双滑块区间：{{ rangeSliderVal[0] }} - {{ rangeSliderVal[1] }}</text>
+            <nv-slider v-model="rangeSliderVal" range active-color="#ee0a24" />
+          </view>
+        </view>
+
+        <!-- Stepper -->
+        <view v-if="isShow('stepper')" class="sec">
+          <text class="sec-title">Stepper 步进器</text>
+          <view class="card">
+            <view class="row-item">
+              <text class="row-label">默认样式</text>
+              <nv-stepper v-model="stepperVal" />
+            </view>
+            <view class="row-item">
+              <text class="row-label">圆角风格</text>
+              <nv-stepper v-model="stepperVal" theme="round" />
+            </view>
+          </view>
+        </view>
+
+        <!-- Switch -->
+        <view v-if="isShow('switch')" class="sec">
+          <text class="sec-title">Switch 开关</text>
+          <view class="card">
+            <nv-space :size="16" align="center">
+              <nv-switch v-model="switchVal" />
+              <nv-switch v-model="switchVal" active-color="#07c160" />
+              <nv-switch :model-value="true" loading />
+              <nv-switch :model-value="true" disabled />
+            </nv-space>
+          </view>
+        </view>
+
+        <!-- TimePicker -->
+        <view v-if="isShow('time-picker')" class="sec">
+          <text class="sec-title">TimePicker 时间选择（当前：{{ timeVal.join(':') }}）</text>
+          <view class="card-nopad">
+            <nv-time-picker
+              v-model="timeVal"
+              title="选择时间"
+              @confirm="onTimeConfirm"
+            />
+          </view>
+        </view>
+
+        <!-- Uploader -->
+        <view v-if="isShow('uploader')" class="sec">
+          <text class="sec-title">Uploader 文件上传</text>
+          <view class="card">
+            <nv-uploader v-model="fileList" :max-count="3" />
+          </view>
+        </view>
+      </view>
+
+      <!-- Popups -->
+      <nv-calendar
+        v-model:show="showCal"
+        :type="calType"
+        :show-lunar="showCalendarLunar"
+        min-date="2025-01-01"
+        max-date="2027-12-31"
+        @confirm="onCalConfirm"
+      />
+
+      <nv-popup v-model:show="showCascader" position="bottom" round>
+        <nv-cascader
+          v-model="cascaderVal"
+          title="请选择地区"
+          :options="cascaderOptions"
+          @close="showCascader = false"
+          @finish="onCascaderFinish"
+        />
+      </nv-popup>
+
+      <nv-number-keyboard v-model:show="showKb" v-model="kbVal" :maxlength="12" title="数字键盘" />
+      <nv-number-keyboard v-model:show="showPwdKb" v-model="pwdVal" :maxlength="6" title="安全密码键盘" />
+      <nv-portal />
+    </nv-config-provider>
+  </scroll-view>
+</template>
+
+<script setup lang="ts">
+import { ref } from 'vue'
+import { onLoad } from '@dcloudio/uni-app'
+import { showSuccessToast, showToast } from '@/uni_modules/nova-ui/index'
+
+const activeComp = ref('')
+const isShow = (key: string) => !activeComp.value || activeComp.value === key
+
+onLoad((options) => {
+  const comp = options?.comp ? decodeURIComponent(String(options.comp)) : ''
+  const title = options?.title ? decodeURIComponent(String(options.title)) : ''
+  activeComp.value = comp
+  if (title) {
+    uni.setNavigationBarTitle({ title })
+  }
+})
+
+const searchVal = ref('')
+const formRef = ref<{ submit: () => void } | null>(null)
+const username = ref('')
+const phone = ref('')
+const fieldText = ref('')
+const fieldPwd = ref('')
+const remark = ref('')
+const switchVal = ref(true)
+const stepperVal = ref(2)
+const rateVal = ref(3.5)
+const sliderVal = ref(40)
+const rangeSliderVal = ref<[number, number]>([20, 75])
+const singleChecked = ref(true)
+const checkedList = ref(['a'])
+const radioVal = ref('1')
+const kbVal = ref('')
+const pwdVal = ref('123')
+const showKb = ref(false)
+const showPwdKb = ref(false)
+const fileList = ref<Array<{ url: string }>>([])
+
+const showCal = ref(false)
+const showCalendarLunar = ref(true)
+const calType = ref<'single' | 'multiple' | 'range'>('single')
+const calSingleText = ref('点击选择')
+const calMultiText = ref('点击选择')
+const calRangeText = ref('点击选择')
+
+const showCascader = ref(false)
+const cascaderVal = ref('')
+const cascaderText = ref('请选择')
+const cascaderOptions = [
+  {
+    text: '浙江省',
+    value: '330000',
+    children: [
+      { text: '杭州市', value: '330100' },
+      { text: '宁波市', value: '330200' }
+    ]
+  },
+  {
+    text: '广东省',
+    value: '440000',
+    children: [
+      { text: '广州市', value: '440100' },
+      { text: '深圳市', value: '440300' }
+    ]
+  }
+]
+
+const pickerVal = ref(['杭州'])
+const pickerCols = [
+  { text: '杭州', value: '杭州' },
+  { text: '上海', value: '上海' },
+  { text: '北京', value: '北京' },
+  { text: '深圳', value: '深圳' }
+]
+
+const dateVal = ref(['2026', '11', '26'])
+const timeVal = ref(['10', '30'])
+
+const formatDate = (d: Date) => `${d.getFullYear()}/${d.getMonth() + 1}/${d.getDate()}`
+
+const openCal = (type: 'single' | 'multiple' | 'range') => {
+  calType.value = type
+  showCal.value = true
+}
+
+const onCalConfirm = (val: Date | Date[]) => {
+  if (Array.isArray(val)) {
+    if (calType.value === 'range' && val.length >= 2) {
+      calRangeText.value = `${formatDate(val[0])} - ${formatDate(val[1])}`
+    } else {
+      calMultiText.value = `已选 ${val.length} 天`
+    }
+  } else if (val instanceof Date) {
+    calSingleText.value = formatDate(val)
+  }
+  showSuccessToast('已选择日期')
+}
+
+const onInlineCalSelect = (val: Date | Date[]) => {
+  if (val instanceof Date) {
+    showToast(`选中：${formatDate(val)}`)
+  }
+}
+
+const onSearch = (val: string) => showToast(`搜索：${val}`)
+const submitForm = () => formRef.value?.submit()
+const onFormSubmit = () => showSuccessToast('表单校验通过')
+const onCascaderFinish = (payload: { selectedOptions: Array<{ text: string }> }) => {
+  cascaderText.value = payload.selectedOptions.map((o) => o.text).join('/')
+  showCascader.value = false
+  showToast(`已选：${cascaderText.value}`)
+}
+const onPickerConfirm = () => showToast(`已选：${pickerVal.value[0]}`)
+const onDateConfirm = () => showToast(`已选日期：${dateVal.value.join('-')}`)
+const onTimeConfirm = () => showToast(`已选时间：${timeVal.value.join(':')}`)
+const onSignSubmit = () => showSuccessToast('签名已确认')
+</script>
+
+<style lang="scss">
+.page-scroll {
+  flex: 1;
+  height: 100%;
+}
+
+.page-body {
+  display: flex;
+  flex-direction: column;
+  padding-bottom: 60px;
+}
+
+.sec {
+  padding: 14px 16px 6px 16px;
+  display: flex;
+  flex-direction: column;
+  overflow: visible;
+}
+
+.sec-title {
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--nv-text-color-2, #969799);
+  margin-bottom: 10px;
+}
+
+.sub-label {
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--nv-text-color-2, #969799);
+  margin-bottom: 8px;
+}
+
+.sec-btn {
+  padding: 12px 16px 0 16px;
+}
+
+.card {
+  padding: 16px 14px;
+  border-radius: 8px;
+  background-color: var(--nv-background-2, #ffffff);
+  display: flex;
+  flex-direction: column;
+  overflow: visible;
+}
+
+.card-nopad {
+  border-radius: 8px;
+  background-color: var(--nv-background-2, #ffffff);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.row-item {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 12px;
+}
+
+.row-label {
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--nv-text-color, #323233);
+}
+
+.gap-sm {
+  height: 10px;
+}
+
+.gap-md {
+  height: 14px;
+}
+</style>

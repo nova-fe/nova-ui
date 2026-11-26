@@ -1,0 +1,319 @@
+<template>
+  <view
+    class="nv-search"
+    :class="rootClasses"
+    :style="rootStyle"
+  >
+    <view v-if="$slots.left" class="nv-search__left">
+      <slot name="left" />
+    </view>
+
+    <view
+      class="nv-search__content"
+      :class="[shape === 'round' ? 'nv-search__content--round' : 'nv-search__content--square']"
+    >
+      <view v-if="label || $slots.label" class="nv-search__label">
+        <slot name="label">
+          <text class="nv-search__label-text">{{ label }}</text>
+        </slot>
+      </view>
+
+      <view v-if="leftIcon || $slots['left-icon']" class="nv-search__left-icon">
+        <slot name="left-icon">
+          <nv-icon :name="leftIcon" :size="18" color="#969799" />
+        </slot>
+      </view>
+
+      <input
+        class="nv-search__input"
+        :class="inputClasses"
+        type="text"
+        confirm-type="search"
+        :value="modelValue"
+        :placeholder="placeholder"
+        placeholder-class="nv-search__placeholder"
+        :maxlength="maxlength"
+        :disabled="disabled || readonly"
+        @input="onInput"
+        @confirm="onSearch"
+        @focus="onFocus"
+        @blur="onBlur"
+      />
+
+      <view
+        v-if="showClear"
+        class="nv-search__clear"
+        @click.stop="onClear"
+      >
+        <nv-icon name="clear" :size="16" color="#c8c9cc" />
+      </view>
+
+      <view v-if="rightIcon || $slots['right-icon']" class="nv-search__right-icon">
+        <slot name="right-icon">
+          <nv-icon :name="rightIcon" :size="16" color="#969799" />
+        </slot>
+      </view>
+    </view>
+
+    <view v-if="showAction" class="nv-search__action" @click="onCancel">
+      <slot name="action">
+        <text class="nv-search__action-text">{{ actionText }}</text>
+      </slot>
+    </view>
+  </view>
+</template>
+
+<script setup lang="ts">
+import { computed } from 'vue'
+import { isDef, mergeStyle, type StyleInput } from '../../common/utils/style'
+
+defineOptions({
+  name: 'NvSearch',
+  externalClasses: ['custom-class']
+})
+
+const props = withDefaults(
+  defineProps<{
+    modelValue?: string
+    label?: string
+    shape?: 'square' | 'round'
+    background?: string
+    maxlength?: number
+    placeholder?: string
+    clearable?: boolean
+    showAction?: boolean
+    actionText?: string
+    disabled?: boolean
+    readonly?: boolean
+    inputAlign?: 'left' | 'center' | 'right'
+    leftIcon?: string
+    rightIcon?: string
+    customClass?: string
+    customStyle?: StyleInput
+  }>(),
+  {
+    modelValue: '',
+    label: '',
+    shape: 'square',
+    background: '#ffffff',
+    maxlength: -1,
+    placeholder: '请输入搜索关键词',
+    clearable: true,
+    showAction: false,
+    actionText: '取消',
+    disabled: false,
+    readonly: false,
+    inputAlign: 'left',
+    leftIcon: 'search',
+    rightIcon: '',
+    customClass: '',
+    customStyle: ''
+  }
+)
+
+const emit = defineEmits<{
+  (e: 'update:modelValue', value: string): void
+  (e: 'search', value: string): void
+  (e: 'cancel'): void
+  (e: 'clear', event: unknown): void
+  (e: 'focus', event: unknown): void
+  (e: 'blur', event: unknown): void
+}>()
+
+const showClear = computed(
+  () => props.clearable && !props.disabled && !props.readonly && props.modelValue.length > 0
+)
+
+const rootClasses = computed(() => {
+  const list: string[] = []
+  if (props.showAction) list.push('nv-search--show-action')
+  if (props.disabled) list.push('nv-search--disabled')
+  if (props.customClass) list.push(props.customClass)
+  return list
+})
+
+const rootStyle = computed(() =>
+  mergeStyle(
+    {
+      backgroundColor: props.background || undefined
+    },
+    props.customStyle
+  )
+)
+
+const inputClasses = computed(() => {
+  const list: string[] = [`nv-search__input--${props.inputAlign}`]
+  if (props.disabled) list.push('nv-search__input--disabled')
+  return list
+})
+
+const extractValue = (event: unknown): string => {
+  const payload = event as { detail?: { value?: string }; target?: { value?: string } } | null
+  if (payload && payload.detail && isDef(payload.detail.value)) {
+    return String(payload.detail.value)
+  }
+  if (payload && payload.target && isDef(payload.target.value)) {
+    return String(payload.target.value)
+  }
+  return ''
+}
+
+const onInput = (event: unknown) => {
+  if (props.disabled || props.readonly) return
+  emit('update:modelValue', extractValue(event))
+}
+
+const onSearch = (event: unknown) => {
+  const val = extractValue(event) || props.modelValue
+  emit('search', val)
+}
+
+const onClear = (event: unknown) => {
+  emit('update:modelValue', '')
+  emit('clear', event)
+}
+
+const onCancel = () => {
+  emit('update:modelValue', '')
+  emit('cancel')
+}
+
+const onFocus = (event: unknown) => {
+  emit('focus', event)
+}
+
+const onBlur = (event: unknown) => {
+  emit('blur', event)
+}
+</script>
+
+<style lang="scss">
+.nv-search {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  width: 100%;
+  box-sizing: border-box;
+  padding: 10px 12px;
+  background-color: var(--nv-background-2, #ffffff);
+}
+
+.nv-search--show-action {
+  padding-right: 0px;
+}
+
+.nv-search--disabled {
+  opacity: 0.7;
+}
+
+.nv-search__left {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  margin-right: 8px;
+  flex-shrink: 0;
+}
+
+.nv-search__content {
+  flex: 1;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  height: 34px;
+  padding: 0 10px;
+  background-color: var(--nv-background, #f7f8fa);
+  min-width: 0;
+}
+
+.nv-search__content--square {
+  border-radius: 4px;
+}
+
+.nv-search__content--round {
+  border-radius: 999px;
+}
+
+.nv-search__label {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  padding-right: 8px;
+  flex-shrink: 0;
+}
+
+.nv-search__label-text {
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--nv-text-color, #323233);
+}
+
+.nv-search__left-icon {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  margin-right: 6px;
+  flex-shrink: 0;
+}
+
+.nv-search__input {
+  flex: 1;
+  height: 34px;
+  font-size: 14px;
+  line-height: 34px;
+  color: var(--nv-text-color, #323233);
+  background-color: transparent;
+}
+
+.nv-search__input--left {
+  text-align: left;
+}
+
+.nv-search__input--center {
+  text-align: center;
+}
+
+.nv-search__input--right {
+  text-align: right;
+}
+
+.nv-search__input--disabled {
+  color: var(--nv-text-color-3, #c8c9cc);
+}
+
+.nv-search__placeholder {
+  color: var(--nv-text-color-3, #c8c9cc);
+  font-size: 14px;
+}
+
+.nv-search__clear {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  padding-left: 6px;
+  flex-shrink: 0;
+}
+
+.nv-search__right-icon {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  padding-left: 6px;
+  flex-shrink: 0;
+}
+
+.nv-search__action {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  padding: 0 12px;
+  height: 34px;
+  flex-shrink: 0;
+}
+
+.nv-search__action-text {
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--nv-text-color, #323233);
+}
+</style>

@@ -1,0 +1,106 @@
+<template>
+  <view class="nv-divider" :class="[customClass]" :style="rootStyle">
+    <view
+      class="nv-divider__line"
+      :class="[
+        dashed ? 'nv-divider__line--dashed' : '',
+        hairline ? 'nv-divider__line--hairline' : '',
+        hasContent && contentPosition === 'left' ? 'nv-divider__line--short' : 'nv-divider__line--flex'
+      ]"
+    />
+    <view v-if="hasContent" class="nv-divider__content">
+      <slot>
+        <text class="nv-divider__text">{{ text }}</text>
+      </slot>
+    </view>
+    <view
+      v-if="hasContent"
+      class="nv-divider__line"
+      :class="[
+        dashed ? 'nv-divider__line--dashed' : '',
+        hairline ? 'nv-divider__line--hairline' : '',
+        contentPosition === 'right' ? 'nv-divider__line--short' : 'nv-divider__line--flex'
+      ]"
+    />
+  </view>
+</template>
+
+<script setup lang="ts">
+import { computed, useSlots } from 'vue'
+import { mergeStyle, type StyleInput } from '../../common/utils/style'
+
+defineOptions({
+  name: 'NvDivider',
+  externalClasses: ['custom-class']
+})
+
+const props = withDefaults(
+  defineProps<{
+    text?: string
+    dashed?: boolean
+    hairline?: boolean
+    contentPosition?: 'left' | 'center' | 'right'
+    customClass?: string
+    customStyle?: StyleInput
+  }>(),
+  {
+    text: '',
+    dashed: false,
+    hairline: true,
+    contentPosition: 'center',
+    customClass: '',
+    customStyle: ''
+  }
+)
+
+const slots = useSlots()
+const hasContent = computed(() => props.text !== '' || Boolean(slots.default))
+const rootStyle = computed(() => mergeStyle(props.customStyle))
+</script>
+
+<style lang="scss">
+.nv-divider {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  width: 100%;
+  margin: 16px 0;
+}
+
+.nv-divider__line {
+  height: 0px;
+  border-top-width: 1px;
+  border-top-style: solid;
+  border-top-color: var(--nv-divider-border-color, #ebedf0);
+}
+
+.nv-divider__line--flex {
+  flex: 1;
+}
+
+.nv-divider__line--short {
+  width: 10%;
+}
+
+.nv-divider__line--dashed {
+  border-top-style: dashed;
+}
+
+.nv-divider__line--hairline {
+  border-top-width: 0.5px;
+}
+
+.nv-divider__content {
+  padding: 0 12px;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+}
+
+.nv-divider__text {
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--nv-divider-text-color, #969799);
+}
+</style>

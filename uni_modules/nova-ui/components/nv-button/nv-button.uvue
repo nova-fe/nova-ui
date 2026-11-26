@@ -1,0 +1,401 @@
+<template>
+  <view
+    class="nv-button"
+    :class="rootClasses"
+    :style="rootStyle"
+    :hover-class="isInteractive ? 'nv-button--active' : ''"
+    :hover-stay-time="80"
+    @click="onClick"
+  >
+    <nv-loading
+      v-if="loading"
+      :size="loadingSize"
+      :color="resolvedContentColor"
+    />
+    <nv-icon
+      v-else-if="icon && iconPosition === 'left'"
+      :name="icon"
+      :size="iconSize"
+      :color="resolvedContentColor"
+      custom-class="nv-button__icon-left"
+    />
+    <text
+      v-if="displayText !== ''"
+      class="nv-button__text"
+      :class="textClasses"
+      :style="textStyle"
+    >{{ displayText }}</text>
+    <text
+      v-else
+      class="nv-button__text"
+      :class="textClasses"
+      :style="textStyle"
+    ><slot /></text>
+    <nv-icon
+      v-if="!loading && icon && iconPosition === 'right'"
+      :name="icon"
+      :size="iconSize"
+      :color="resolvedContentColor"
+      custom-class="nv-button__icon-right"
+    />
+  </view>
+</template>
+
+<script setup lang="ts">
+import { computed } from 'vue'
+import { useTheme } from '../../common/theme/useTheme'
+import { mergeStyle, type Numeric, type StyleInput } from '../../common/utils/style'
+
+export type NvButtonType = 'default' | 'primary' | 'success' | 'warning' | 'danger'
+export type NvButtonSize = 'large' | 'normal' | 'small' | 'mini'
+
+defineOptions({
+  name: 'NvButton',
+  externalClasses: ['custom-class', 'text-class']
+})
+
+const props = withDefaults(
+  defineProps<{
+    type?: NvButtonType
+    size?: NvButtonSize
+    text?: string
+    color?: string
+    icon?: string
+    iconPosition?: 'left' | 'right'
+    plain?: boolean
+    hairline?: boolean
+    square?: boolean
+    round?: boolean
+    block?: boolean
+    disabled?: boolean
+    loading?: boolean
+    loadingText?: string
+    loadingSize?: Numeric
+    customClass?: string
+    textClass?: string
+    customStyle?: StyleInput
+  }>(),
+  {
+    type: 'default',
+    size: 'normal',
+    text: '',
+    color: '',
+    icon: '',
+    iconPosition: 'left',
+    plain: false,
+    hairline: false,
+    square: false,
+    round: false,
+    block: false,
+    disabled: false,
+    loading: false,
+    loadingText: '',
+    loadingSize: 16,
+    customClass: '',
+    textClass: '',
+    customStyle: ''
+  }
+)
+
+const emit = defineEmits<{
+  (e: 'click', event: unknown): void
+}>()
+
+const theme = useTheme()
+
+const isInteractive = computed(() => !props.disabled && !props.loading)
+
+const displayText = computed(() => {
+  if (props.loading) {
+    return props.loadingText || props.text
+  }
+  return props.text
+})
+
+const iconSize = computed(() => {
+  if (props.size === 'mini') return 12
+  if (props.size === 'small') return 14
+  if (props.size === 'large') return 18
+  return 16
+})
+
+const resolvedContentColor = computed(() => {
+  if (props.color) {
+    return props.plain ? props.color : '#ffffff'
+  }
+  if (props.type === 'default') {
+    return theme.getToken('--nv-button-default-color', '#323233')
+  }
+  if (props.plain) {
+    if (props.type === 'primary') return theme.getToken('--nv-primary-color', '#1989fa')
+    if (props.type === 'success') return theme.getToken('--nv-success-color', '#07c160')
+    if (props.type === 'warning') return theme.getToken('--nv-warning-color', '#ff976a')
+    if (props.type === 'danger') return theme.getToken('--nv-danger-color', '#ee0a24')
+  }
+  return '#ffffff'
+})
+
+const rootClasses = computed(() => {
+  const list: string[] = [
+    `nv-button--${props.type}`,
+    `nv-button--${props.size}`
+  ]
+  if (props.plain) {
+    list.push('nv-button--plain', `nv-button--plain-${props.type}`)
+  }
+  if (props.hairline) list.push('nv-button--hairline')
+  if (props.square) list.push('nv-button--square')
+  if (props.round) list.push('nv-button--round')
+  if (props.block) list.push('nv-button--block')
+  if (props.disabled) list.push('nv-button--disabled')
+  if (props.loading) list.push('nv-button--loading')
+  if (props.customClass) list.push(props.customClass)
+  return list
+})
+
+const textClasses = computed(() => {
+  const list: string[] = [
+    `nv-button__text--${props.size}`,
+    props.plain ? `nv-button__text--plain-${props.type}` : `nv-button__text--${props.type}`
+  ]
+  if (props.loading || (props.icon && props.iconPosition === 'left')) {
+    list.push('nv-button__text--ml')
+  }
+  if (!props.loading && props.icon && props.iconPosition === 'right') {
+    list.push('nv-button__text--mr')
+  }
+  if (props.textClass) list.push(props.textClass)
+  return list
+})
+
+const rootStyle = computed(() => {
+  const colorStyle: Record<string, string | undefined> = {}
+  if (props.color) {
+    if (props.plain) {
+      colorStyle.borderColor = props.color
+    } else if (props.color.includes('gradient')) {
+      colorStyle.backgroundImage = props.color
+      colorStyle.borderWidth = '0px'
+    } else {
+      colorStyle.backgroundColor = props.color
+      colorStyle.borderColor = props.color
+    }
+  }
+  return mergeStyle(colorStyle, props.customStyle)
+})
+
+const textStyle = computed(() => {
+  if (!props.color) return ''
+  return mergeStyle({
+    color: props.plain ? props.color : '#ffffff'
+  })
+})
+
+const onClick = (event: unknown) => {
+  if (!isInteractive.value) {
+    return
+  }
+  emit('click', event)
+}
+</script>
+
+<style lang="scss">
+.nv-button {
+  position: relative;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  border-width: 1px;
+  border-style: solid;
+  border-radius: var(--nv-radius-md, 4px);
+  overflow: hidden;
+  align-self: flex-start;
+}
+
+.nv-button--active {
+  opacity: 0.72;
+}
+
+.nv-button--disabled {
+  opacity: 0.5;
+}
+
+.nv-button--loading {
+  opacity: 0.85;
+}
+
+.nv-button--block {
+  width: 100%;
+  align-self: stretch;
+}
+
+.nv-button--square {
+  border-radius: 0px;
+}
+
+.nv-button--round {
+  border-radius: 999px;
+}
+
+.nv-button--hairline {
+  border-width: 0.5px;
+}
+
+/* Sizes */
+.nv-button--large {
+  width: 100%;
+  height: 50px;
+  padding: 0 20px;
+  align-self: stretch;
+}
+
+.nv-button--normal {
+  height: 44px;
+  padding: 0 15px;
+}
+
+.nv-button--small {
+  height: 32px;
+  padding: 0 10px;
+}
+
+.nv-button--mini {
+  height: 24px;
+  padding: 0 6px;
+}
+
+/* Types */
+.nv-button--default {
+  background-color: var(--nv-button-default-background, #ffffff);
+  border-color: var(--nv-button-default-border-color, #ebedf0);
+}
+
+.nv-button--primary {
+  background-color: var(--nv-primary-color, #1989fa);
+  border-color: var(--nv-primary-color, #1989fa);
+}
+
+.nv-button--success {
+  background-color: var(--nv-success-color, #07c160);
+  border-color: var(--nv-success-color, #07c160);
+}
+
+.nv-button--warning {
+  background-color: var(--nv-warning-color, #ff976a);
+  border-color: var(--nv-warning-color, #ff976a);
+}
+
+.nv-button--danger {
+  background-color: var(--nv-danger-color, #ee0a24);
+  border-color: var(--nv-danger-color, #ee0a24);
+}
+
+/* Plain */
+.nv-button--plain {
+  background-color: var(--nv-background-2, #ffffff);
+}
+
+.nv-button--plain-default {
+  border-color: var(--nv-border-color, #ebedf0);
+}
+
+.nv-button--plain-primary {
+  border-color: var(--nv-primary-color, #1989fa);
+}
+
+.nv-button--plain-success {
+  border-color: var(--nv-success-color, #07c160);
+}
+
+.nv-button--plain-warning {
+  border-color: var(--nv-warning-color, #ff976a);
+}
+
+.nv-button--plain-danger {
+  border-color: var(--nv-danger-color, #ee0a24);
+}
+
+/* Text */
+.nv-button__text {
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 500;
+  text-align: center;
+}
+
+.nv-button__text--large {
+  font-size: 16px;
+  line-height: 22px;
+}
+
+.nv-button__text--normal {
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.nv-button__text--small {
+  font-size: 12px;
+  line-height: 18px;
+}
+
+.nv-button__text--mini {
+  font-size: 10px;
+  line-height: 14px;
+}
+
+.nv-button__text--default {
+  color: var(--nv-button-default-color, #323233);
+}
+
+.nv-button__text--primary,
+.nv-button__text--success,
+.nv-button__text--warning,
+.nv-button__text--danger {
+  color: #ffffff;
+}
+
+.nv-button__text--plain-default {
+  color: var(--nv-button-default-color, #323233);
+}
+
+.nv-button__text--plain-primary {
+  color: var(--nv-primary-color, #1989fa);
+}
+
+.nv-button__text--plain-success {
+  color: var(--nv-success-color, #07c160);
+}
+
+.nv-button__text--plain-warning {
+  color: var(--nv-warning-color, #ff976a);
+}
+
+.nv-button__text--plain-danger {
+  color: var(--nv-danger-color, #ee0a24);
+}
+
+.nv-button__text--ml {
+  margin-left: 6px;
+}
+
+.nv-button__text--mr {
+  margin-right: 6px;
+}
+
+.nv-button__slot {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+}
+
+.nv-button__icon-left {
+  margin-right: 4px;
+}
+
+.nv-button__icon-right {
+  margin-left: 4px;
+}
+</style>

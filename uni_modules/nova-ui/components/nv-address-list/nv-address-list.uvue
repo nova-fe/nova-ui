@@ -1,0 +1,392 @@
+<template>
+  <view
+    class="nv-address-list"
+    :class="[fixed ? 'nv-address-list--fixed-pad' : '', customClass]"
+    :style="rootStyle"
+  >
+    <slot name="top" />
+
+    <view v-if="list.length > 0" class="nv-address-list__group">
+      <view
+        v-for="(item, index) in list"
+        :key="String(item.id)"
+        class="nv-address-list__item"
+        :class="[index > 0 ? 'nv-address-list__item--gap' : '']"
+      >
+        <view
+          class="nv-address-list__card"
+          :hover-class="switchable ? 'nv-address-list__card--active' : ''"
+          :hover-stay-time="80"
+          @click="onSelect(item, index)"
+        >
+          <view v-if="switchable" class="nv-address-list__radio-wrap">
+            <view
+              class="nv-address-list__radio"
+              :class="[isSelected(item.id) ? 'nv-address-list__radio--checked' : '']"
+            >
+              <nv-icon
+                v-if="isSelected(item.id)"
+                name="success"
+                :size="12"
+                color="#ffffff"
+              />
+            </view>
+          </view>
+
+          <view class="nv-address-list__info">
+            <view class="nv-address-list__header">
+              <text class="nv-address-list__name">{{ item.name }}</text>
+              <text class="nv-address-list__tel">{{ item.tel }}</text>
+              <view v-if="item.isDefault" class="nv-address-list__tag-wrap">
+                <nv-tag type="danger" round :text="defaultTagText" />
+              </view>
+            </view>
+            <text class="nv-address-list__address">{{ item.address }}</text>
+          </view>
+
+          <view
+            class="nv-address-list__edit"
+            hover-class="nv-address-list__edit--active"
+            :hover-stay-time="80"
+            @click.stop="onEdit(item, index)"
+          >
+            <nv-icon :name="rightIcon" :size="18" color="#969799" />
+          </view>
+        </view>
+
+        <slot
+          name="item-bottom"
+          :item="item"
+          :index="index"
+          :disabled="false"
+        />
+      </view>
+    </view>
+
+    <view v-if="disabledText !== '' && disabledList.length > 0" class="nv-address-list__disabled-title">
+      <text class="nv-address-list__disabled-title-text">{{ disabledText }}</text>
+    </view>
+
+    <view v-if="disabledList.length > 0" class="nv-address-list__group">
+      <view
+        v-for="(item, index) in disabledList"
+        :key="`disabled-${String(item.id)}`"
+        class="nv-address-list__item"
+        :class="[index > 0 ? 'nv-address-list__item--gap' : '']"
+      >
+        <view
+          class="nv-address-list__card"
+          @click="onSelectDisabled(item, index)"
+        >
+          <view class="nv-address-list__info">
+            <view class="nv-address-list__header">
+              <text class="nv-address-list__name nv-address-list__name--disabled">{{ item.name }}</text>
+              <text class="nv-address-list__tel nv-address-list__tel--disabled">{{ item.tel }}</text>
+            </view>
+            <text class="nv-address-list__address nv-address-list__address--disabled">{{ item.address }}</text>
+          </view>
+
+          <view
+            class="nv-address-list__edit"
+            @click.stop="onEditDisabled(item, index)"
+          >
+            <nv-icon :name="rightIcon" :size="18" color="#c8c9cc" />
+          </view>
+        </view>
+
+        <slot
+          name="item-bottom"
+          :item="item"
+          :index="index"
+          :disabled="true"
+        />
+      </view>
+    </view>
+
+    <slot />
+
+    <view
+      class="nv-address-list__bottom"
+      :class="[
+        fixed ? 'nv-address-list__bottom--fixed' : '',
+        fixed && safeAreaInsetBottom ? 'nv-address-list__bottom--safe' : ''
+      ]"
+    >
+      <nv-button
+        type="danger"
+        round
+        block
+        :text="addButtonText"
+        @click="onAdd"
+      />
+    </view>
+  </view>
+</template>
+
+<script setup lang="ts">
+import { computed } from 'vue'
+import { mergeStyle, type Numeric, type StyleInput } from '../../common/utils/style'
+
+export interface NvAddressListItem {
+  id: Numeric
+  name: string
+  tel: string
+  address: string
+  isDefault?: boolean
+}
+
+defineOptions({
+  name: 'NvAddressList',
+  externalClasses: ['custom-class']
+})
+
+const props = withDefaults(
+  defineProps<{
+    modelValue?: Numeric
+    list?: NvAddressListItem[]
+    disabledList?: NvAddressListItem[]
+    disabledText?: string
+    switchable?: boolean
+    addButtonText?: string
+    defaultTagText?: string
+    rightIcon?: string
+    fixed?: boolean
+    safeAreaInsetBottom?: boolean
+    customClass?: string
+    customStyle?: StyleInput
+  }>(),
+  {
+    modelValue: '',
+    list: () => [],
+    disabledList: () => [],
+    disabledText: '',
+    switchable: true,
+    addButtonText: '新增地址',
+    defaultTagText: '默认',
+    rightIcon: 'edit',
+    fixed: false,
+    safeAreaInsetBottom: true,
+    customClass: '',
+    customStyle: ''
+  }
+)
+
+const emit = defineEmits<{
+  (e: 'update:modelValue', id: Numeric): void
+  (e: 'add'): void
+  (e: 'edit', item: NvAddressListItem, index: number): void
+  (e: 'select', item: NvAddressListItem, index: number): void
+  (e: 'edit-disabled', item: NvAddressListItem, index: number): void
+  (e: 'select-disabled', item: NvAddressListItem, index: number): void
+}>()
+
+const rootStyle = computed(() => mergeStyle(props.customStyle))
+
+const isSelected = (id: Numeric): boolean => String(props.modelValue) === String(id)
+
+const onSelect = (item: NvAddressListItem, index: number) => {
+  if (props.switchable) {
+    emit('update:modelValue', item.id)
+  }
+  emit('select', item, index)
+}
+
+const onEdit = (item: NvAddressListItem, index: number) => {
+  emit('edit', item, index)
+}
+
+const onSelectDisabled = (item: NvAddressListItem, index: number) => {
+  emit('select-disabled', item, index)
+}
+
+const onEditDisabled = (item: NvAddressListItem, index: number) => {
+  emit('edit-disabled', item, index)
+}
+
+const onAdd = () => {
+  emit('add')
+}
+</script>
+
+<style lang="scss">
+.nv-address-list {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  padding: 12px 12px 16px;
+  box-sizing: border-box;
+}
+
+.nv-address-list--fixed-pad {
+  padding-bottom: 84px;
+}
+
+.nv-address-list__group {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+}
+
+.nv-address-list__item {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  background-color: var(--nv-background-2, #ffffff);
+  border-radius: var(--nv-radius-lg, 8px);
+  overflow: hidden;
+}
+
+.nv-address-list__item--gap {
+  margin-top: 12px;
+}
+
+.nv-address-list__card {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  width: 100%;
+  padding: 12px 16px;
+  box-sizing: border-box;
+}
+
+.nv-address-list__card--active {
+  background-color: var(--nv-active-color, #f2f3f5);
+}
+
+.nv-address-list__radio-wrap {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  margin-right: 12px;
+  flex-shrink: 0;
+}
+
+.nv-address-list__radio {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 999px;
+  border-width: 1px;
+  border-style: solid;
+  border-color: var(--nv-text-color-3, #c8c9cc);
+  background-color: var(--nv-background-2, #ffffff);
+  box-sizing: border-box;
+}
+
+.nv-address-list__radio--checked {
+  border-color: var(--nv-danger-color, #ee0a24);
+  background-color: var(--nv-danger-color, #ee0a24);
+}
+
+.nv-address-list__info {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  margin-right: 12px;
+}
+
+.nv-address-list__header {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  flex-wrap: wrap;
+  margin-bottom: 6px;
+}
+
+.nv-address-list__name {
+  font-size: 16px;
+  line-height: 22px;
+  font-weight: 500;
+  color: var(--nv-text-color, #323233);
+  margin-right: 8px;
+}
+
+.nv-address-list__name--disabled {
+  color: var(--nv-text-color-2, #969799);
+}
+
+.nv-address-list__tel {
+  font-size: 14px;
+  line-height: 22px;
+  color: var(--nv-text-color, #323233);
+  margin-right: 8px;
+}
+
+.nv-address-list__tel--disabled {
+  color: var(--nv-text-color-2, #969799);
+}
+
+.nv-address-list__tag-wrap {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+}
+
+.nv-address-list__address {
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--nv-text-color, #323233);
+}
+
+.nv-address-list__address--disabled {
+  color: var(--nv-text-color-2, #969799);
+}
+
+.nv-address-list__edit {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  flex-shrink: 0;
+}
+
+.nv-address-list__edit--active {
+  opacity: 0.6;
+}
+
+.nv-address-list__disabled-title {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  padding: 20px 4px 12px;
+}
+
+.nv-address-list__disabled-title-text {
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--nv-text-color-2, #969799);
+}
+
+.nv-address-list__bottom {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  margin-top: 16px;
+  box-sizing: border-box;
+}
+
+.nv-address-list__bottom--fixed {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  margin-top: 0;
+  padding: 8px 16px;
+  background-color: var(--nv-background-2, #ffffff);
+  border-top-width: 0.5px;
+  border-top-style: solid;
+  border-top-color: var(--nv-border-color, #ebedf0);
+  z-index: 100;
+}
+
+.nv-address-list__bottom--safe {
+  padding-bottom: var(--uni-safe-area-inset-bottom, 8px);
+}
+</style>

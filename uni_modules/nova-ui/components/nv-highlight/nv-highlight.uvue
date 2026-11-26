@@ -1,0 +1,165 @@
+<template>
+  <view class="nv-highlight" :class="[customClass]" :style="rootStyle">
+    <text class="nv-highlight__content">
+      <text
+        v-for="(chunk, idx) in highlightChunks"
+        :key="idx"
+        :class="[
+          chunk.highlight ? 'nv-highlight__tag' : 'nv-highlight__text',
+          chunk.highlight ? highlightClass : unhighlightClass
+        ]"
+      >{{ chunk.text }}</text>
+    </text>
+  </view>
+</template>
+
+<script setup lang="ts">
+import { computed } from 'vue'
+import { mergeStyle, type StyleInput } from '../../common/utils/style'
+
+interface HighlightChunk {
+  start: number
+  end: number
+  highlight: boolean
+  text: string
+}
+
+defineOptions({
+  name: 'NvHighlight',
+  externalClasses: ['custom-class', 'highlight-class', 'unhighlight-class']
+})
+
+const props = withDefaults(
+  defineProps<{
+    keywords?: string | string[]
+    sourceString?: string
+    caseSensitive?: boolean
+    autoEscape?: boolean
+    highlightClass?: string
+    unhighlightClass?: string
+    customClass?: string
+    customStyle?: StyleInput
+  }>(),
+  {
+    keywords: '',
+    sourceString: '',
+    caseSensitive: false,
+    autoEscape: true,
+    highlightClass: '',
+    unhighlightClass: '',
+    customClass: '',
+    customStyle: ''
+  }
+)
+
+const escapeRegExp = (str: string): string => str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+
+const highlightChunks = computed<HighlightChunk[]>(() => {
+  const source = props.sourceString || ''
+  if (!source) return []
+
+  const flags = props.caseSensitive ? 'g' : 'gi'
+  const rawKeywords = Array.isArray(props.keywords) ? props.keywords : [props.keywords]
+  const validKeywords = rawKeywords.filter((item) => Boolean(item))
+
+  if (validKeywords.length === 0) {
+    return [{ start: 0, end: source.length, highlight: false, text: source }]
+  }
+
+  let ranges: Array<{ start: number; end: number }> = []
+  validKeywords.forEach((keyword) => {
+    const pattern = props.autoEscape ? escapeRegExp(keyword) : keyword
+    if (!pattern) return
+    try {
+      const regex = new RegExp(pattern, flags)
+      let match = regex.exec(source)
+      while (match !== null) {
+        if (match[0].length === 0) {
+          regex.lastIndex += 1
+        } else {
+          ranges.push({
+            start: match.index,
+            end: regex.lastIndex
+          })
+        }
+        match = regex.exec(source)
+      }
+    } catch {
+      // ignore invalid user regex when autoEscape is false
+    }
+  })
+
+  if (ranges.length === 0) {
+    return [{ start: 0, end: source.length, highlight: false, text: source }]
+  }
+
+  ranges = ranges.sort((a, b) => a.start - b.start)
+  const merged: Array<{ start: number; end: number }> = []
+  ranges.forEach((range) => {
+    const prev = merged[merged.length - 1]
+    if (!prev || range.start > prev.end) {
+      merged.push({ ...range })
+    } else if (range.end > prev.end) {
+      prev.end = range.end
+    }
+  })
+
+  const result: HighlightChunk[] = []
+  let cursor = 0
+  merged.forEach((range) => {
+    if (range.start > cursor) {
+      result.push({
+        start: cursor,
+        end: range.start,
+        highlight: false,
+        text: source.slice(cursor, range.start)
+      })
+    }
+    result.push({
+      start: range.start,
+      end: range.end,
+      highlight: true,
+      text: source.slice(range.start, range.end)
+    })
+    cursor = range.end
+  })
+
+  if (cursor < source.length) {
+    result.push({
+      start: cursor,
+      end: source.length,
+      highlight: false,
+      text: source.slice(cursor)
+    })
+  }
+
+  return result
+})
+
+const rootStyle = computed(() => mergeStyle(props.customStyle))
+</script>
+
+<style lang="scss">
+.nv-highlight {
+  display: flex;
+  flex-direction: column;
+}
+
+.nv-highlight__content {
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--nv-text-color, #323233);
+}
+
+.nv-highlight__text {
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--nv-text-color, #323233);
+}
+
+.nv-highlight__tag {
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--nv-primary-color, #1989fa);
+}
+</style>

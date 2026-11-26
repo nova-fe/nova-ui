@@ -1,0 +1,574 @@
+<template>
+  <view v-if="show" class="nv-number-keyboard-root" :style="rootWrapStyle">
+    <view
+      v-if="hideOnClickOutside"
+      class="nv-number-keyboard__backdrop"
+      :style="backdropStyle"
+      @click="onClickOutside"
+    />
+
+    <view
+      class="nv-number-keyboard"
+      :class="[safeAreaInsetBottom ? 'nv-number-keyboard--safe-bottom' : '', customClass]"
+      :style="keyboardStyle"
+      @click.stop
+    >
+      <view v-if="showHeader" class="nv-number-keyboard__header">
+        <view class="nv-number-keyboard__header-side" />
+        <text class="nv-number-keyboard__title" :max-lines="1">{{ title }}</text>
+        <view class="nv-number-keyboard__header-side nv-number-keyboard__header-side--right">
+          <view v-if="showCloseInHeader" class="nv-number-keyboard__close" @click="onClose">
+            <text class="nv-number-keyboard__close-text">{{ closeButtonText }}</text>
+          </view>
+        </view>
+      </view>
+
+      <view v-if="theme === 'default'" class="nv-number-keyboard__body">
+        <view
+          v-for="(row, rowIdx) in defaultRows"
+          :key="rowIdx"
+          class="nv-number-keyboard__row"
+        >
+          <view
+            v-for="(item, itemIdx) in row"
+            :key="itemIdx"
+            class="nv-number-keyboard__key-wrap"
+          >
+            <view
+              v-if="item.type !== 'empty'"
+              class="nv-number-keyboard__key"
+              :class="item.gray ? 'nv-number-keyboard__key--gray' : ''"
+              hover-class="nv-number-keyboard__key--active"
+              :hover-stay-time="60"
+              @click="onPressKey(item)"
+            >
+              <nv-icon
+                v-if="item.type === 'delete' && !deleteButtonText"
+                name="delete-o"
+                :size="22"
+                color="#323233"
+              />
+              <nv-icon
+                v-else-if="item.type === 'collapse'"
+                name="arrow-down"
+                :size="20"
+                color="#323233"
+              />
+              <text
+                v-else
+                class="nv-number-keyboard__key-text"
+                :class="item.smallText ? 'nv-number-keyboard__key-text--small' : ''"
+              >{{ item.text }}</text>
+            </view>
+            <view v-else class="nv-number-keyboard__key-empty" />
+          </view>
+        </view>
+      </view>
+
+      <view v-else class="nv-number-keyboard__custom-body">
+        <view class="nv-number-keyboard__custom-left">
+          <view
+            v-for="(row, rowIdx) in customDigitRows"
+            :key="rowIdx"
+            class="nv-number-keyboard__row"
+          >
+            <view
+              v-for="(item, itemIdx) in row"
+              :key="itemIdx"
+              class="nv-number-keyboard__key-wrap"
+              :style="getCustomKeyWrapStyle(item)"
+            >
+              <view
+                class="nv-number-keyboard__key"
+                hover-class="nv-number-keyboard__key--active"
+                :hover-stay-time="60"
+                @click="onPressKey(item)"
+              >
+                <text class="nv-number-keyboard__key-text">{{ item.text }}</text>
+              </view>
+            </view>
+          </view>
+        </view>
+
+        <view class="nv-number-keyboard__custom-right">
+          <view v-if="showDeleteKey" class="nv-number-keyboard__sidebar-delete-wrap">
+            <view
+              class="nv-number-keyboard__key nv-number-keyboard__key--tall"
+              hover-class="nv-number-keyboard__key--active"
+              :hover-stay-time="60"
+              @click="onDelete"
+            >
+              <nv-icon
+                v-if="!deleteButtonText"
+                name="delete-o"
+                :size="22"
+                color="#323233"
+              />
+              <text v-else class="nv-number-keyboard__key-text nv-number-keyboard__key-text--small">
+                {{ deleteButtonText }}
+              </text>
+            </view>
+          </view>
+
+          <view class="nv-number-keyboard__sidebar-confirm-wrap">
+            <view
+              class="nv-number-keyboard__key nv-number-keyboard__key--confirm nv-number-keyboard__key--tall"
+              hover-class="nv-number-keyboard__key--confirm-active"
+              :hover-stay-time="60"
+              @click="onClose"
+            >
+              <text class="nv-number-keyboard__confirm-text">{{ closeButtonText || '完成' }}</text>
+            </view>
+          </view>
+        </view>
+      </view>
+    </view>
+  </view>
+</template>
+
+<script setup lang="ts">
+import { computed, ref, watch } from 'vue'
+import { mergeStyle, type Numeric, type StyleInput } from '../../common/utils/style'
+
+export type NvNumberKeyboardTheme = 'default' | 'custom'
+
+interface KeyConfig {
+  text: string
+  type: 'number' | 'extra' | 'delete' | 'collapse' | 'empty'
+  gray?: boolean
+  smallText?: boolean
+  flex?: number
+}
+
+defineOptions({
+  name: 'NvNumberKeyboard',
+  externalClasses: ['custom-class']
+})
+
+const props = withDefaults(
+  defineProps<{
+    show?: boolean
+    modelValue?: string
+    title?: string
+    theme?: NvNumberKeyboardTheme
+    maxlength?: Numeric
+    extraKey?: string | string[]
+    closeButtonText?: string
+    deleteButtonText?: string
+    showDeleteKey?: boolean
+    hideOnClickOutside?: boolean
+    randomKeyOrder?: boolean
+    safeAreaInsetBottom?: boolean
+    zIndex?: number
+    customClass?: string
+    customStyle?: StyleInput
+  }>(),
+  {
+    show: false,
+    modelValue: '',
+    title: '',
+    theme: 'default',
+    maxlength: Number.MAX_SAFE_INTEGER,
+    extraKey: '',
+    closeButtonText: '',
+    deleteButtonText: '',
+    showDeleteKey: true,
+    hideOnClickOutside: true,
+    randomKeyOrder: false,
+    safeAreaInsetBottom: true,
+    zIndex: 2000,
+    customClass: '',
+    customStyle: ''
+  }
+)
+
+const emit = defineEmits<{
+  (e: 'update:show', value: boolean): void
+  (e: 'update:modelValue', value: string): void
+  (e: 'input', key: string): void
+  (e: 'delete'): void
+  (e: 'close'): void
+  (e: 'blur'): void
+}>()
+
+const shuffleDigits = (): string[] => {
+  const digits = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0']
+  for (let i = digits.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(Math.random() * (i + 1))
+    const tmp = digits[i]
+    digits[i] = digits[j]
+    digits[j] = tmp
+  }
+  return digits
+}
+
+const digitOrder = ref<string[]>(
+  props.randomKeyOrder ? shuffleDigits() : ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0']
+)
+
+watch(
+  () => [props.show, props.randomKeyOrder],
+  ([visible, random]) => {
+    if (visible) {
+      digitOrder.value = random
+        ? shuffleDigits()
+        : ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0']
+    }
+  }
+)
+
+const extraKeysList = computed<string[]>(() => {
+  if (Array.isArray(props.extraKey)) {
+    return props.extraKey.filter((item) => item !== '')
+  }
+  return props.extraKey ? [props.extraKey] : []
+})
+
+const showCloseInHeader = computed(
+  () => props.theme === 'default' && Boolean(props.closeButtonText)
+)
+
+const showHeader = computed(() => Boolean(props.title) || showCloseInHeader.value)
+
+const defaultRows = computed<KeyConfig[][]>(() => {
+  const d = digitOrder.value
+  const firstExtra = extraKeysList.value[0] || ''
+
+  const bottomLeft: KeyConfig = firstExtra
+    ? { text: firstExtra, type: 'extra', gray: true }
+    : { text: '', type: 'collapse', gray: true }
+
+  const bottomRight: KeyConfig = props.showDeleteKey
+    ? {
+        text: props.deleteButtonText || '',
+        type: 'delete',
+        gray: true,
+        smallText: Boolean(props.deleteButtonText)
+      }
+    : { text: '', type: 'empty' }
+
+  return [
+    [
+      { text: d[0], type: 'number' },
+      { text: d[1], type: 'number' },
+      { text: d[2], type: 'number' }
+    ],
+    [
+      { text: d[3], type: 'number' },
+      { text: d[4], type: 'number' },
+      { text: d[5], type: 'number' }
+    ],
+    [
+      { text: d[6], type: 'number' },
+      { text: d[7], type: 'number' },
+      { text: d[8], type: 'number' }
+    ],
+    [bottomLeft, { text: d[9], type: 'number' }, bottomRight]
+  ]
+})
+
+const customDigitRows = computed<KeyConfig[][]>(() => {
+  const d = digitOrder.value
+  const extras = extraKeysList.value
+  let lastRow: KeyConfig[] = []
+
+  if (extras.length === 0) {
+    lastRow = [{ text: d[9], type: 'number', flex: 3 }]
+  } else if (extras.length === 1) {
+    lastRow = [
+      { text: d[9], type: 'number', flex: 2 },
+      { text: extras[0], type: 'extra', flex: 1 }
+    ]
+  } else {
+    lastRow = [
+      { text: extras[0], type: 'extra', flex: 1 },
+      { text: d[9], type: 'number', flex: 1 },
+      { text: extras[1], type: 'extra', flex: 1 }
+    ]
+  }
+
+  return [
+    [
+      { text: d[0], type: 'number', flex: 1 },
+      { text: d[1], type: 'number', flex: 1 },
+      { text: d[2], type: 'number', flex: 1 }
+    ],
+    [
+      { text: d[3], type: 'number', flex: 1 },
+      { text: d[4], type: 'number', flex: 1 },
+      { text: d[5], type: 'number', flex: 1 }
+    ],
+    [
+      { text: d[6], type: 'number', flex: 1 },
+      { text: d[7], type: 'number', flex: 1 },
+      { text: d[8], type: 'number', flex: 1 }
+    ],
+    lastRow
+  ]
+})
+
+const getCustomKeyWrapStyle = (item: KeyConfig): string =>
+  mergeStyle({
+    flex: item.flex || 1
+  })
+
+const rootWrapStyle = computed(() =>
+  mergeStyle({
+    zIndex: props.zIndex
+  })
+)
+
+const backdropStyle = computed(() =>
+  mergeStyle({
+    zIndex: props.zIndex
+  })
+)
+
+const keyboardStyle = computed(() =>
+  mergeStyle(
+    {
+      zIndex: props.zIndex + 1
+    },
+    props.customStyle
+  )
+)
+
+const resolvedMaxLength = computed<number>(() => {
+  const n = Number(props.maxlength)
+  if (Number.isNaN(n) || n <= 0) return Number.MAX_SAFE_INTEGER
+  return n
+})
+
+const onDelete = () => {
+  emit('delete')
+  const val = String(props.modelValue || '')
+  if (val.length > 0) {
+    emit('update:modelValue', val.slice(0, -1))
+  }
+}
+
+const onClose = () => {
+  emit('close')
+  emit('update:show', false)
+}
+
+const onClickOutside = () => {
+  if (!props.hideOnClickOutside) return
+  emit('blur')
+  emit('update:show', false)
+}
+
+const onPressKey = (item: KeyConfig) => {
+  if (item.type === 'empty') return
+  if (item.type === 'delete') {
+    onDelete()
+    return
+  }
+  if (item.type === 'collapse') {
+    onClose()
+    return
+  }
+  emit('input', item.text)
+  const val = String(props.modelValue || '')
+  if (val.length < resolvedMaxLength.value) {
+    emit('update:modelValue', val + item.text)
+  }
+}
+</script>
+
+<style lang="scss">
+.nv-number-keyboard-root {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  pointer-events: none;
+}
+
+.nv-number-keyboard__backdrop {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background-color: transparent;
+  pointer-events: auto;
+}
+
+.nv-number-keyboard {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  flex-direction: column;
+  background-color: var(--nv-active-color, #f2f3f5);
+  pointer-events: auto;
+  padding-bottom: 12px;
+  box-sizing: border-box;
+}
+
+.nv-number-keyboard--safe-bottom {
+  padding-bottom: var(--uni-safe-area-inset-bottom, 12px);
+}
+
+.nv-number-keyboard__header {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  height: 36px;
+  padding: 6px 12px 0 12px;
+  box-sizing: border-box;
+}
+
+.nv-number-keyboard__header-side {
+  min-width: 56px;
+  height: 30px;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: flex-start;
+}
+
+.nv-number-keyboard__header-side--right {
+  justify-content: flex-end;
+}
+
+.nv-number-keyboard__title {
+  flex: 1;
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--nv-text-color-2, #969799);
+  text-align: center;
+}
+
+.nv-number-keyboard__close {
+  height: 30px;
+  padding: 0 6px;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+}
+
+.nv-number-keyboard__close-text {
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 500;
+  color: var(--nv-primary-color, #1989fa);
+}
+
+.nv-number-keyboard__body {
+  display: flex;
+  flex-direction: column;
+  padding: 6px 6px 0 6px;
+  box-sizing: border-box;
+}
+
+.nv-number-keyboard__custom-body {
+  display: flex;
+  flex-direction: row;
+  padding: 6px 6px 0 6px;
+  box-sizing: border-box;
+}
+
+.nv-number-keyboard__custom-left {
+  flex: 3;
+  display: flex;
+  flex-direction: column;
+}
+
+.nv-number-keyboard__custom-right {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+
+.nv-number-keyboard__row {
+  display: flex;
+  flex-direction: row;
+  align-items: stretch;
+}
+
+.nv-number-keyboard__key-wrap {
+  flex: 1;
+  padding: 3px;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+}
+
+.nv-number-keyboard__key {
+  height: 48px;
+  border-radius: 8px;
+  background-color: var(--nv-background-2, #ffffff);
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+}
+
+.nv-number-keyboard__key--gray {
+  background-color: #e8e9ec;
+}
+
+.nv-number-keyboard__key--active {
+  background-color: #dcdee0;
+}
+
+.nv-number-keyboard__key--tall {
+  flex: 1;
+  height: 102px;
+}
+
+.nv-number-keyboard__key--confirm {
+  background-color: var(--nv-primary-color, #1989fa);
+}
+
+.nv-number-keyboard__key--confirm-active {
+  opacity: 0.78;
+}
+
+.nv-number-keyboard__key-empty {
+  height: 48px;
+}
+
+.nv-number-keyboard__key-text {
+  font-size: 24px;
+  line-height: 30px;
+  font-weight: 500;
+  color: var(--nv-text-color, #323233);
+  text-align: center;
+}
+
+.nv-number-keyboard__key-text--small {
+  font-size: 16px;
+  line-height: 22px;
+}
+
+.nv-number-keyboard__confirm-text {
+  font-size: 16px;
+  line-height: 22px;
+  font-weight: 500;
+  color: #ffffff;
+  text-align: center;
+}
+
+.nv-number-keyboard__sidebar-delete-wrap {
+  flex: 1;
+  padding: 3px;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+}
+
+.nv-number-keyboard__sidebar-confirm-wrap {
+  flex: 1;
+  padding: 3px;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+}
+</style>

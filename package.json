@@ -1,0 +1,11 @@
+{
+  "name": "nova-ui-workspace",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Nova UI - Vant 4 inspired cross-platform UI library for uni-app x Vapor Mode",
+  "scripts": {
+    "sync": "node scripts/sync-template.mjs",
+    "watch": "node scripts/sync-template.mjs --watch",
+    "new": "node scripts/new-component.mjs"
+  }
+}

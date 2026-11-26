@@ -1,0 +1,434 @@
+<template>
+  <view
+    :id="sliderId"
+    class="nv-slider"
+    :class="rootClasses"
+    :style="rootStyle"
+    @click="onClickTrack"
+  >
+    <view class="nv-slider__track" :style="trackStyle">
+      <view class="nv-slider__bar" :style="barStyle" />
+
+      <view
+        v-if="range"
+        class="nv-slider__thumb-wrap"
+        :style="leftThumbWrapStyle"
+        @touchstart="onTouchStart($event, 0)"
+        @touchmove.stop.prevent="onTouchMove"
+        @touchend="onTouchEnd"
+        @touchcancel="onTouchEnd"
+        @click.stop="onThumbClick"
+      >
+        <slot name="left-button">
+          <slot name="button">
+            <view class="nv-slider__button" :style="buttonStyle" />
+          </slot>
+        </slot>
+      </view>
+
+      <view
+        class="nv-slider__thumb-wrap"
+        :style="rightThumbWrapStyle"
+        @touchstart="onTouchStart($event, range ? 1 : 0)"
+        @touchmove.stop.prevent="onTouchMove"
+        @touchend="onTouchEnd"
+        @touchcancel="onTouchEnd"
+        @click.stop="onThumbClick"
+      >
+        <slot name="right-button">
+          <slot name="button">
+            <view class="nv-slider__button" :style="buttonStyle" />
+          </slot>
+        </slot>
+      </view>
+    </view>
+  </view>
+</template>
+
+<script setup lang="ts">
+import { computed, getCurrentInstance, onMounted, ref } from 'vue'
+import { useId } from '../../common/composables/useId'
+import { useRect, type NvRect } from '../../common/composables/useRect'
+import { useTouch } from '../../common/composables/useTouch'
+import { addUnit, mergeStyle, type Numeric, type StyleInput } from '../../common/utils/style'
+
+export type NvSliderValue = number | [number, number]
+
+defineOptions({
+  name: 'NvSlider',
+  externalClasses: ['custom-class']
+})
+
+const props = withDefaults(
+  defineProps<{
+    modelValue?: NvSliderValue
+    min?: number
+    max?: number
+    step?: number
+    barHeight?: Numeric
+    buttonSize?: Numeric
+    activeColor?: string
+    inactiveColor?: string
+    range?: boolean
+    disabled?: boolean
+    readonly?: boolean
+    vertical?: boolean
+    customClass?: string
+    customStyle?: StyleInput
+  }>(),
+  {
+    modelValue: 0,
+    min: 0,
+    max: 100,
+    step: 1,
+    barHeight: 2,
+    buttonSize: 24,
+    activeColor: '',
+    inactiveColor: '',
+    range: false,
+    disabled: false,
+    readonly: false,
+    vertical: false,
+    customClass: '',
+    customStyle: ''
+  }
+)
+
+const emit = defineEmits<{
+  (e: 'update:modelValue', value: NvSliderValue): void
+  (e: 'change', value: NvSliderValue): void
+  (e: 'drag-start', event: unknown): void
+  (e: 'drag-end', event: unknown): void
+}>()
+
+const sliderId = useId('nv-slider')
+const instance = getCurrentInstance()
+const touch = useTouch()
+
+const dragging = ref(false)
+const buttonIndex = ref(0)
+const startValue = ref<NvSliderValue>(0)
+const currentValue = ref<NvSliderValue>(0)
+const cachedRect = ref<NvRect>({ width: 0, height: 0, top: 0, left: 0, right: 0, bottom: 0 })
+
+const scope = computed(() => Math.max(props.max - props.min, 0.0001))
+
+const format = (val: number): number => {
+  const clamped = Math.min(Math.max(val, props.min), props.max)
+  const step = props.step > 0 ? props.step : 1
+  const stepped = Math.round((clamped - props.min) / step) * step + props.min
+  const fixed = Number(stepped.toFixed(6))
+  return Math.min(Math.max(fixed, props.min), props.max)
+}
+
+const isRangeValue = (val: NvSliderValue): val is [number, number] =>
+  props.range && Array.isArray(val)
+
+const normalizedRange = computed<[number, number]>(() => {
+  if (isRangeValue(props.modelValue)) {
+    return [format(props.modelValue[0]), format(props.modelValue[1])]
+  }
+  const single = typeof props.modelValue === 'number' ? format(props.modelValue) : props.min
+  return [props.min, single]
+})
+
+const calcPercent = (val: number): number => {
+  const pct = ((val - props.min) / scope.value) * 100
+  return Math.min(Math.max(pct, 0), 100)
+}
+
+const numericButtonSize = computed(() => {
+  const num = parseFloat(String(props.buttonSize))
+  return Number.isNaN(num) ? 24 : num
+})
+
+const halfButtonOffset = computed(() => `-${numericButtonSize.value / 2}px`)
+
+const rootClasses = computed(() => {
+  const list: string[] = [props.vertical ? 'nv-slider--vertical' : 'nv-slider--horizontal']
+  if (props.disabled) list.push('nv-slider--disabled')
+  if (props.customClass) list.push(props.customClass)
+  return list
+})
+
+const rootStyle = computed(() => {
+  const btnPx = `${numericButtonSize.value}px`
+  if (props.vertical) {
+    return mergeStyle({ width: btnPx }, props.customStyle)
+  }
+  return mergeStyle({ height: btnPx }, props.customStyle)
+})
+
+const trackStyle = computed(() => {
+  const barDim = addUnit(props.barHeight) || '2px'
+  if (props.vertical) {
+    return mergeStyle({
+      width: barDim,
+      height: '100%',
+      backgroundColor: props.inactiveColor || undefined
+    })
+  }
+  return mergeStyle({
+    width: '100%',
+    height: barDim,
+    backgroundColor: props.inactiveColor || undefined
+  })
+})
+
+const barStyle = computed(() => {
+  const [start, end] = normalizedRange.value
+  const low = Math.min(start, end)
+  const high = Math.max(start, end)
+  const startPct = props.range ? calcPercent(low) : 0
+  const lengthPct = props.range ? calcPercent(high) - startPct : calcPercent(end)
+
+  if (props.vertical) {
+    return mergeStyle({
+      top: `${startPct}%`,
+      height: `${lengthPct}%`,
+      width: '100%',
+      backgroundColor: props.activeColor || undefined
+    })
+  }
+  return mergeStyle({
+    left: `${startPct}%`,
+    width: `${lengthPct}%`,
+    height: '100%',
+    backgroundColor: props.activeColor || undefined
+  })
+})
+
+const makeThumbWrapStyle = (val: number) => {
+  const pct = `${calcPercent(val)}%`
+  const offset = halfButtonOffset.value
+  if (props.vertical) {
+    return mergeStyle({
+      top: pct,
+      left: '50%',
+      marginLeft: offset,
+      marginTop: offset
+    })
+  }
+  return mergeStyle({
+    left: pct,
+    top: '50%',
+    marginLeft: offset,
+    marginTop: offset
+  })
+}
+
+const leftThumbWrapStyle = computed(() => makeThumbWrapStyle(normalizedRange.value[0]))
+const rightThumbWrapStyle = computed(() => makeThumbWrapStyle(normalizedRange.value[1]))
+
+const buttonStyle = computed(() => {
+  const dim = addUnit(props.buttonSize) || '24px'
+  return mergeStyle({
+    width: dim,
+    height: dim
+  })
+})
+
+const measureTrack = async (): Promise<NvRect> => {
+  const rect = (await useRect(`#${sliderId}`, false, instance?.proxy)) as NvRect
+  if (rect && (rect.width > 0 || rect.height > 0)) {
+    cachedRect.value = rect
+    return rect
+  }
+  if (instance?.proxy) {
+    return new Promise((resolve) => {
+      uni
+        .createSelectorQuery()
+        .in(instance.proxy)
+        .select(`#${sliderId}`)
+        .boundingClientRect((res) => {
+          const item = Array.isArray(res) ? res[0] : res
+          const next: NvRect = {
+            width: item?.width ?? cachedRect.value.width,
+            height: item?.height ?? cachedRect.value.height,
+            top: item?.top ?? cachedRect.value.top,
+            left: item?.left ?? cachedRect.value.left,
+            right: item?.right ?? cachedRect.value.right,
+            bottom: item?.bottom ?? cachedRect.value.bottom
+          }
+          cachedRect.value = next
+          resolve(next)
+        })
+        .exec()
+    })
+  }
+  return cachedRect.value
+}
+
+onMounted(() => {
+  measureTrack()
+})
+
+const updateValue = (val: NvSliderValue, end = false) => {
+  let next: NvSliderValue
+  if (props.range && Array.isArray(val)) {
+    const a = format(val[0])
+    const b = format(val[1])
+    next = end && a > b ? [b, a] : [a, b]
+  } else {
+    next = format(Array.isArray(val) ? val[1] : val)
+  }
+
+  currentValue.value = next
+  emit('update:modelValue', next)
+  if (end) {
+    emit('change', next)
+  }
+}
+
+const onTouchStart = async (event: unknown, index: number) => {
+  if (props.disabled || props.readonly) return
+  touch.start(event as { touches?: Array<{ clientX: number; clientY: number }> })
+  buttonIndex.value = index
+  dragging.value = true
+  startValue.value = props.range
+    ? [normalizedRange.value[0], normalizedRange.value[1]]
+    : normalizedRange.value[1]
+  currentValue.value = startValue.value
+  emit('drag-start', event)
+  await measureTrack()
+}
+
+const onTouchMove = (event: unknown) => {
+  if (!dragging.value || props.disabled || props.readonly) return
+  touch.move(event as { touches?: Array<{ clientX: number; clientY: number }> })
+
+  const rect = cachedRect.value
+  const total = props.vertical ? rect.height : rect.width
+  if (total <= 0) return
+
+  const delta = props.vertical ? touch.deltaY.value : touch.deltaX.value
+  const diff = (delta / total) * scope.value
+
+  if (props.range && Array.isArray(startValue.value)) {
+    const nextRange: [number, number] = [startValue.value[0], startValue.value[1]]
+    nextRange[buttonIndex.value] = format(startValue.value[buttonIndex.value] + diff)
+    updateValue(nextRange, false)
+  } else {
+    const base = typeof startValue.value === 'number' ? startValue.value : props.min
+    updateValue(base + diff, false)
+  }
+}
+
+const onThumbClick = () => {
+  // Prevent click from bubbling to track
+}
+
+const onTouchEnd = (event: unknown) => {
+  if (!dragging.value) return
+  dragging.value = false
+  updateValue(currentValue.value, true)
+  emit('drag-end', event)
+}
+
+const extractClickPoint = (event: unknown): { x: number; y: number } | null => {
+  const e = event as {
+    detail?: { x?: number; y?: number }
+    touches?: Array<{ clientX: number; clientY: number }>
+    changedTouches?: Array<{ clientX: number; clientY: number }>
+    clientX?: number
+    clientY?: number
+  } | null
+  if (!e) return null
+  if (e.detail && typeof e.detail.x === 'number' && typeof e.detail.y === 'number') {
+    return { x: e.detail.x, y: e.detail.y }
+  }
+  const t = e.touches?.[0] ?? e.changedTouches?.[0]
+  if (t) {
+    return { x: t.clientX, y: t.clientY }
+  }
+  if (typeof e.clientX === 'number' && typeof e.clientY === 'number') {
+    return { x: e.clientX, y: e.clientY }
+  }
+  return null
+}
+
+const onClickTrack = async (event: unknown) => {
+  if (props.disabled || props.readonly) return
+  const point = extractClickPoint(event)
+  if (!point) return
+  const rect = await measureTrack()
+  const total = props.vertical ? rect.height : rect.width
+  if (total <= 0) return
+
+  const delta = props.vertical ? point.y - rect.top : point.x - rect.left
+  const ratio = Math.min(Math.max(delta / total, 0), 1)
+  const targetVal = format(props.min + ratio * scope.value)
+
+  if (props.range) {
+    const [left, right] = normalizedRange.value
+    const mid = (left + right) / 2
+    if (targetVal <= mid) {
+      updateValue([targetVal, right], true)
+    } else {
+      updateValue([left, targetVal], true)
+    }
+  } else {
+    updateValue(targetVal, true)
+  }
+}
+</script>
+
+<style lang="scss">
+.nv-slider {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  overflow: visible;
+}
+
+.nv-slider--horizontal {
+  flex-direction: row;
+  width: 100%;
+}
+
+.nv-slider--vertical {
+  flex-direction: column;
+  height: 100%;
+}
+
+.nv-slider--disabled {
+  opacity: 0.5;
+}
+
+.nv-slider__track {
+  position: relative;
+  display: flex;
+  flex-direction: row;
+  border-radius: 999px;
+  background-color: var(--nv-border-color, #ebedf0);
+  overflow: visible;
+}
+
+.nv-slider__bar {
+  position: absolute;
+  top: 0;
+  left: 0;
+  border-radius: 999px;
+  background-color: var(--nv-primary-color, #1989fa);
+}
+
+.nv-slider__thumb-wrap {
+  position: absolute;
+  z-index: 2;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+}
+
+.nv-slider__button {
+  border-radius: 999px;
+  background-color: #ffffff;
+  border-width: 1px;
+  border-style: solid;
+  border-color: var(--nv-border-color, #ebedf0);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
+}
+</style>

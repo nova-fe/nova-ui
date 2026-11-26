@@ -1,0 +1,278 @@
+<template>
+  <view
+    class="nv-checkbox"
+    :class="rootClasses"
+    :style="rootStyle"
+    @click="onClickRoot"
+  >
+    <view
+      v-if="labelPosition === 'left' && $slots.default"
+      class="nv-checkbox__label nv-checkbox__label--left"
+      @click.stop="onClickLabel"
+    >
+      <text class="nv-checkbox__label-text" :class="[isDisabled ? 'nv-checkbox__label-text--disabled' : '']">
+        <slot />
+      </text>
+    </view>
+
+    <view class="nv-checkbox__icon-wrap" @click.stop="onClickIcon">
+      <slot name="icon" :checked="checked" :disabled="isDisabled">
+        <view
+          class="nv-checkbox__icon"
+          :class="iconClasses"
+          :style="iconBoxStyle"
+        >
+          <nv-icon
+            v-if="checked"
+            name="success"
+            :size="checkGlyphSize"
+            :color="isDisabled ? '#c8c9cc' : '#ffffff'"
+          />
+        </view>
+      </slot>
+    </view>
+
+    <view
+      v-if="labelPosition === 'right' && $slots.default"
+      class="nv-checkbox__label nv-checkbox__label--right"
+      @click.stop="onClickLabel"
+    >
+      <text class="nv-checkbox__label-text" :class="[isDisabled ? 'nv-checkbox__label-text--disabled' : '']">
+        <slot />
+      </text>
+    </view>
+  </view>
+</template>
+
+<script setup lang="ts">
+import { computed } from 'vue'
+import { useParent } from '../../common/composables/useRelation'
+import { addUnit, mergeStyle, type Numeric, type StyleInput } from '../../common/utils/style'
+import {
+  CHECKBOX_GROUP_KEY,
+  type NvCheckboxShape
+} from '../nv-checkbox-group/context'
+
+defineOptions({
+  name: 'NvCheckbox',
+  externalClasses: ['custom-class']
+})
+
+const props = withDefaults(
+  defineProps<{
+    modelValue?: boolean
+    name?: unknown
+    shape?: NvCheckboxShape
+    disabled?: boolean
+    labelDisabled?: boolean
+    labelPosition?: 'left' | 'right'
+    iconSize?: Numeric
+    checkedColor?: string
+    customClass?: string
+    customStyle?: StyleInput
+  }>(),
+  {
+    modelValue: false,
+    name: undefined,
+    shape: undefined,
+    disabled: undefined,
+    labelDisabled: false,
+    labelPosition: 'right',
+    iconSize: undefined,
+    checkedColor: '',
+    customClass: '',
+    customStyle: ''
+  }
+)
+
+const emit = defineEmits<{
+  (e: 'update:modelValue', value: boolean): void
+  (e: 'change', value: boolean): void
+  (e: 'click', event: unknown): void
+}>()
+
+const { parent } = useParent(CHECKBOX_GROUP_KEY, {
+  name: () => props.name,
+  disabled: () => isDisabled.value,
+  toggle: (val?: boolean) => toggle(val)
+})
+
+const isDisabled = computed(() => Boolean(props.disabled ?? parent?.props.disabled ?? false))
+const resolvedShape = computed<NvCheckboxShape>(() => props.shape ?? parent?.props.shape ?? 'round')
+const resolvedIconSize = computed<Numeric>(() => props.iconSize ?? parent?.props.iconSize ?? 20)
+const resolvedCheckedColor = computed(
+  () => props.checkedColor || parent?.props.checkedColor || ''
+)
+
+const checked = computed(() => {
+  if (parent) {
+    return parent.props.modelValue.includes(props.name)
+  }
+  return Boolean(props.modelValue)
+})
+
+const toggle = (newVal?: boolean) => {
+  if (isDisabled.value) return
+  const nextChecked = typeof newVal === 'boolean' ? newVal : !checked.value
+
+  if (parent) {
+    const current = [...parent.props.modelValue]
+    if (nextChecked) {
+      if (parent.props.max > 0 && current.length >= parent.props.max) {
+        return
+      }
+      if (!current.includes(props.name)) {
+        current.push(props.name)
+        parent.updateValue(current)
+      }
+    } else {
+      const idx = current.indexOf(props.name)
+      if (idx !== -1) {
+        current.splice(idx, 1)
+        parent.updateValue(current)
+      }
+    }
+  } else {
+    emit('update:modelValue', nextChecked)
+    emit('change', nextChecked)
+  }
+}
+
+const numericIconSize = computed(() => {
+  const num = parseFloat(String(resolvedIconSize.value))
+  return Number.isNaN(num) ? 20 : num
+})
+
+const checkGlyphSize = computed(() => Math.max(10, Math.round(numericIconSize.value * 0.65)))
+
+const rootClasses = computed(() => {
+  const list: string[] = []
+  if (parent?.props.direction === 'horizontal') {
+    list.push('nv-checkbox--horizontal')
+  }
+  if (props.customClass) list.push(props.customClass)
+  return list
+})
+
+const rootStyle = computed(() => mergeStyle(props.customStyle))
+
+const iconClasses = computed(() => {
+  const list: string[] = [`nv-checkbox__icon--${resolvedShape.value}`]
+  if (checked.value) list.push('nv-checkbox__icon--checked')
+  if (isDisabled.value) list.push('nv-checkbox__icon--disabled')
+  return list
+})
+
+const iconBoxStyle = computed(() => {
+  const dim = addUnit(resolvedIconSize.value) || '20px'
+  const dynamic: Record<string, string | undefined> = {
+    width: dim,
+    height: dim
+  }
+  if (checked.value && !isDisabled.value && resolvedCheckedColor.value) {
+    dynamic.backgroundColor = resolvedCheckedColor.value
+    dynamic.borderColor = resolvedCheckedColor.value
+  }
+  return mergeStyle(dynamic)
+})
+
+const onClickIcon = (event: unknown) => {
+  emit('click', event)
+  toggle()
+}
+
+const onClickLabel = (event: unknown) => {
+  emit('click', event)
+  if (!props.labelDisabled) {
+    toggle()
+  }
+}
+
+const onClickRoot = (event: unknown) => {
+  emit('click', event)
+  if (!props.labelDisabled) {
+    toggle()
+  }
+}
+
+defineExpose({
+  toggle
+})
+</script>
+
+<style lang="scss">
+.nv-checkbox {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  margin-bottom: 8px;
+}
+
+.nv-checkbox--horizontal {
+  margin-right: 12px;
+}
+
+.nv-checkbox__icon-wrap {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.nv-checkbox__icon {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  border-width: 1px;
+  border-style: solid;
+  border-color: var(--nv-text-color-3, #c8c9cc);
+  background-color: transparent;
+  transition-property: background-color, border-color;
+  transition-duration: 0.2s;
+}
+
+.nv-checkbox__icon--round {
+  border-radius: 999px;
+}
+
+.nv-checkbox__icon--square {
+  border-radius: 3px;
+}
+
+.nv-checkbox__icon--checked {
+  background-color: var(--nv-primary-color, #1989fa);
+  border-color: var(--nv-primary-color, #1989fa);
+}
+
+.nv-checkbox__icon--disabled {
+  background-color: var(--nv-border-color, #ebedf0);
+  border-color: var(--nv-text-color-3, #c8c9cc);
+}
+
+.nv-checkbox__label {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+}
+
+.nv-checkbox__label--right {
+  margin-left: 8px;
+}
+
+.nv-checkbox__label--left {
+  margin-right: 8px;
+}
+
+.nv-checkbox__label-text {
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--nv-text-color, #323233);
+}
+
+.nv-checkbox__label-text--disabled {
+  color: var(--nv-text-color-3, #c8c9cc);
+}
+</style>

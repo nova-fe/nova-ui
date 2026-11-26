@@ -1,0 +1,287 @@
+<template>
+  <view class="nv-pagination" :class="[customClass]" :style="rootStyle">
+    <view
+      class="nv-pagination__item nv-pagination__btn"
+      :class="[isFirst ? 'nv-pagination__item--disabled' : '']"
+      :hover-class="!isFirst ? 'nv-pagination__item--hover' : ''"
+      :hover-stay-time="80"
+      @click="onPrev"
+    >
+      <slot name="prev-text">
+        <text
+          class="nv-pagination__text"
+          :class="[isFirst ? 'nv-pagination__text--disabled' : '']"
+        >{{ prevText }}</text>
+      </slot>
+    </view>
+
+    <view v-if="mode === 'simple'" class="nv-pagination__page-desc">
+      <text class="nv-pagination__page-desc-text">{{ currentPage }} / {{ totalPages }}</text>
+    </view>
+
+    <view v-else class="nv-pagination__pages">
+      <view
+        v-for="(item, idx) in pages"
+        :key="`${item.number}-${idx}`"
+        class="nv-pagination__item nv-pagination__page"
+        :class="[item.active ? 'nv-pagination__item--active' : '']"
+        :hover-class="!item.active ? 'nv-pagination__item--hover' : ''"
+        :hover-stay-time="80"
+        @click="selectPage(item.number)"
+      >
+        <slot name="page" :page="item">
+          <text
+            class="nv-pagination__text"
+            :class="[item.active ? 'nv-pagination__text--active' : '']"
+          >{{ item.text }}</text>
+        </slot>
+      </view>
+    </view>
+
+    <view
+      class="nv-pagination__item nv-pagination__btn nv-pagination__btn--last"
+      :class="[isLast ? 'nv-pagination__item--disabled' : '']"
+      :hover-class="!isLast ? 'nv-pagination__item--hover' : ''"
+      :hover-stay-time="80"
+      @click="onNext"
+    >
+      <slot name="next-text">
+        <text
+          class="nv-pagination__text"
+          :class="[isLast ? 'nv-pagination__text--disabled' : '']"
+        >{{ nextText }}</text>
+      </slot>
+    </view>
+  </view>
+</template>
+
+<script setup lang="ts">
+import { computed } from 'vue'
+import { mergeStyle, type Numeric, type StyleInput } from '../../common/utils/style'
+
+export type NvPaginationMode = 'multi' | 'simple'
+
+export interface NvPaginationPageItem {
+  number: number
+  text: string
+  active: boolean
+}
+
+defineOptions({
+  name: 'NvPagination',
+  externalClasses: ['custom-class']
+})
+
+const props = withDefaults(
+  defineProps<{
+    modelValue?: number
+    totalItems?: Numeric
+    itemsPerPage?: Numeric
+    pageCount?: Numeric
+    showPageSize?: Numeric
+    prevText?: string
+    nextText?: string
+    mode?: NvPaginationMode
+    forceEllipses?: boolean
+    customClass?: string
+    customStyle?: StyleInput
+  }>(),
+  {
+    modelValue: 1,
+    totalItems: 0,
+    itemsPerPage: 10,
+    pageCount: 0,
+    showPageSize: 5,
+    prevText: '上一页',
+    nextText: '下一页',
+    mode: 'multi',
+    forceEllipses: false,
+    customClass: '',
+    customStyle: ''
+  }
+)
+
+const emit = defineEmits<{
+  (e: 'update:modelValue', value: number): void
+  (e: 'change', value: number): void
+}>()
+
+const totalPages = computed(() => {
+  const explicitCount = Number(props.pageCount)
+  if (explicitCount > 0) return Math.floor(explicitCount)
+  const items = Number(props.totalItems) || 0
+  const perPage = Math.max(1, Number(props.itemsPerPage) || 10)
+  return Math.max(1, Math.ceil(items / perPage))
+})
+
+const currentPage = computed(() =>
+  Math.min(totalPages.value, Math.max(1, Math.floor(props.modelValue || 1)))
+)
+
+const isFirst = computed(() => currentPage.value <= 1)
+const isLast = computed(() => currentPage.value >= totalPages.value)
+
+const pages = computed<NvPaginationPageItem[]>(() => {
+  const items: NvPaginationPageItem[] = []
+  const count = totalPages.value
+  const showSize = Math.max(1, Number(props.showPageSize) || 5)
+  const current = currentPage.value
+
+  let startPage = 1
+  let endPage = count
+  const isMaxSized = showSize < count
+
+  if (isMaxSized) {
+    startPage = Math.max(current - Math.floor(showSize / 2), 1)
+    endPage = startPage + showSize - 1
+    if (endPage > count) {
+      endPage = count
+      startPage = Math.max(endPage - showSize + 1, 1)
+    }
+  }
+
+  for (let num = startPage; num <= endPage; num++) {
+    items.push({
+      number: num,
+      text: String(num),
+      active: num === current
+    })
+  }
+
+  if (isMaxSized && props.forceEllipses) {
+    if (startPage > 1) {
+      items.unshift({
+        number: startPage - 1,
+        text: '...',
+        active: false
+      })
+    }
+    if (endPage < count) {
+      items.push({
+        number: endPage + 1,
+        text: '...',
+        active: false
+      })
+    }
+  }
+
+  return items
+})
+
+const rootStyle = computed(() => mergeStyle(props.customStyle))
+
+const selectPage = (page: number) => {
+  const next = Math.min(totalPages.value, Math.max(1, page))
+  if (next === currentPage.value) return
+  emit('update:modelValue', next)
+  emit('change', next)
+}
+
+const onPrev = () => {
+  if (isFirst.value) return
+  selectPage(currentPage.value - 1)
+}
+
+const onNext = () => {
+  if (isLast.value) return
+  selectPage(currentPage.value + 1)
+}
+</script>
+
+<style lang="scss">
+.nv-pagination {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  width: 100%;
+  background-color: var(--nv-background-2, #ffffff);
+  border-width: 0.5px;
+  border-style: solid;
+  border-color: var(--nv-border-color, #ebedf0);
+  border-radius: var(--nv-radius-md, 4px);
+  overflow: hidden;
+  box-sizing: border-box;
+}
+
+.nv-pagination__pages {
+  flex: 1;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+}
+
+.nv-pagination__item {
+  height: 40px;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  background-color: var(--nv-background-2, #ffffff);
+  border-right-width: 0.5px;
+  border-right-style: solid;
+  border-right-color: var(--nv-border-color, #ebedf0);
+  box-sizing: border-box;
+}
+
+.nv-pagination__btn {
+  padding: 0 12px;
+  flex-shrink: 0;
+}
+
+.nv-pagination__btn--last {
+  border-right-width: 0px;
+}
+
+.nv-pagination__page {
+  flex: 1;
+  min-width: 32px;
+}
+
+.nv-pagination__item--active {
+  background-color: var(--nv-primary-color, #1989fa);
+}
+
+.nv-pagination__item--disabled {
+  background-color: var(--nv-background, #f7f8fa);
+  opacity: 0.5;
+}
+
+.nv-pagination__item--hover {
+  background-color: var(--nv-active-color, #f2f3f5);
+}
+
+.nv-pagination__text {
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--nv-primary-color, #1989fa);
+  text-align: center;
+}
+
+.nv-pagination__text--active {
+  color: #ffffff;
+  font-weight: 500;
+}
+
+.nv-pagination__text--disabled {
+  color: var(--nv-text-color-2, #969799);
+}
+
+.nv-pagination__page-desc {
+  flex: 1;
+  height: 40px;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  border-right-width: 0.5px;
+  border-right-style: solid;
+  border-right-color: var(--nv-border-color, #ebedf0);
+}
+
+.nv-pagination__page-desc-text {
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--nv-text-color-2, #969799);
+  text-align: center;
+}
+</style>

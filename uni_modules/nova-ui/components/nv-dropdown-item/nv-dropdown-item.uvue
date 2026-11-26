@@ -1,0 +1,326 @@
+<template>
+  <view v-if="showPopup" class="nv-dropdown-item" :class="[customClass]" :style="itemWrapStyle">
+    <view
+      v-if="showOverlay"
+      class="nv-dropdown-item__mask"
+      :style="maskStyle"
+      @click.stop="onClickOverlay"
+      @touchmove.stop.prevent="onPreventMove"
+    />
+    <view
+      class="nv-dropdown-item__panel"
+      :class="[`nv-dropdown-item__panel--${direction}`]"
+      :style="panelStyle"
+      @click.stop
+    >
+      <scroll-view scroll-y class="nv-dropdown-item__scroll">
+        <view class="nv-dropdown-item__options">
+          <view
+            v-for="(opt, idx) in options"
+            :key="String(opt.value)"
+            class="nv-dropdown-item__option"
+            :class="[
+              idx > 0 ? 'nv-dropdown-item__option--border' : '',
+              opt.disabled ? 'nv-dropdown-item__option--disabled' : ''
+            ]"
+            :hover-class="opt.disabled ? '' : 'nv-dropdown-item__option--active'"
+            @click="onSelectOption(opt)"
+          >
+            <view class="nv-dropdown-item__option-left">
+              <nv-icon
+                v-if="opt.icon"
+                :name="opt.icon"
+                :size="16"
+                :color="isSelected(opt) ? activeColor : '#646566'"
+                custom-class="nv-dropdown-item__option-icon"
+              />
+              <text
+                class="nv-dropdown-item__option-text"
+                :class="[opt.disabled ? 'nv-dropdown-item__option-text--disabled' : '']"
+                :style="getOptionTextStyle(opt)"
+              >{{ opt.text }}</text>
+            </view>
+            <nv-icon
+              v-if="isSelected(opt)"
+              name="success"
+              :size="16"
+              :color="activeColor"
+            />
+          </view>
+        </view>
+        <slot />
+      </scroll-view>
+    </view>
+  </view>
+</template>
+
+<script setup lang="ts">
+import { computed, ref } from 'vue'
+import { useParent } from '../../common/composables/useRelation'
+import { mergeStyle, type Numeric, type StyleInput } from '../../common/utils/style'
+import {
+  DROPDOWN_MENU_KEY,
+  type NvDropdownItemExposed,
+  type NvDropdownMenuState,
+  type NvDropdownOption
+} from '../nv-dropdown-menu/context'
+
+let itemUidSeed = 0
+
+defineOptions({
+  name: 'NvDropdownItem',
+  externalClasses: ['custom-class']
+})
+
+const props = withDefaults(
+  defineProps<{
+    modelValue?: Numeric
+    title?: string
+    options?: NvDropdownOption[]
+    disabled?: boolean
+    titleClass?: string
+    customClass?: string
+    customStyle?: StyleInput
+  }>(),
+  {
+    modelValue: '',
+    title: '',
+    options: () => [],
+    disabled: false,
+    titleClass: '',
+    customClass: '',
+    customStyle: ''
+  }
+)
+
+const emit = defineEmits<{
+  (e: 'update:modelValue', value: Numeric): void
+  (e: 'change', value: Numeric): void
+  (e: 'open'): void
+  (e: 'close'): void
+}>()
+
+const uid = ++itemUidSeed
+const showPopup = ref(false)
+
+const displayTitle = computed(() => {
+  if (props.title !== '') {
+    return props.title
+  }
+  const matched = props.options.find((item) => item.value === props.modelValue)
+  return matched ? matched.text : ''
+})
+
+const disabledRef = computed(() => props.disabled)
+const titleClassRef = computed(() => props.titleClass)
+
+const close = () => {
+  if (!showPopup.value) return
+  showPopup.value = false
+  emit('close')
+}
+
+const toggle = (show?: boolean) => {
+  if (props.disabled) return
+  const next = show === undefined ? !showPopup.value : show
+  if (next === showPopup.value) return
+  if (next) {
+    parent?.props.onItemOpen(uid)
+    showPopup.value = true
+    emit('open')
+  } else {
+    showPopup.value = false
+    emit('close')
+  }
+}
+
+const exposed: NvDropdownItemExposed = {
+  uid,
+  getDisplayTitle: () => displayTitle.value,
+  getDisabled: () => disabledRef.value,
+  getTitleClass: () => titleClassRef.value,
+  getShowPopup: () => showPopup.value,
+  toggle,
+  close
+}
+
+const { parent } = useParent<NvDropdownMenuState, NvDropdownItemExposed>(
+  DROPDOWN_MENU_KEY,
+  exposed
+)
+
+const activeColor = computed(() => parent?.props.activeColor ?? '#1989fa')
+const direction = computed(() => parent?.props.direction ?? 'down')
+const showOverlay = computed(() => parent?.props.overlay ?? true)
+const closeOnClickOverlay = computed(() => parent?.props.closeOnClickOverlay ?? true)
+const baseZIndex = computed(() => parent?.props.zIndex ?? 10)
+const barTop = computed(() => parent?.props.barTop ?? 0)
+const barBottom = computed(() => parent?.props.barBottom ?? 0)
+
+const getWindowHeight = (): number => {
+  try {
+    const info = uni.getWindowInfo?.()
+    if (info && info.windowHeight > 0) return info.windowHeight
+  } catch {
+    // ignore
+  }
+  return 667
+}
+
+const itemWrapStyle = computed(() => mergeStyle(props.customStyle))
+
+const maskStyle = computed(() => {
+  const base: Record<string, string | number | undefined> = {
+    zIndex: baseZIndex.value + 100
+  }
+  if (direction.value === 'up' && barTop.value > 0) {
+    base.top = '0px'
+    base.bottom = `${Math.max(0, getWindowHeight() - barTop.value)}px`
+  } else if (barBottom.value > 0) {
+    base.top = `${barBottom.value}px`
+    base.bottom = '0px'
+  }
+  return mergeStyle(base)
+})
+
+const panelStyle = computed(() => {
+  const base: Record<string, string | number | undefined> = {
+    zIndex: baseZIndex.value + 101
+  }
+  if (direction.value === 'up' && barTop.value > 0) {
+    base.bottom = `${Math.max(0, getWindowHeight() - barTop.value)}px`
+  } else if (barBottom.value > 0) {
+    base.top = `${barBottom.value}px`
+  } else {
+    base.top = '48px'
+  }
+  return mergeStyle(base)
+})
+
+const isSelected = (opt: NvDropdownOption) => opt.value === props.modelValue
+
+const getOptionTextStyle = (opt: NvDropdownOption) => {
+  if (opt.disabled) return ''
+  return mergeStyle({
+    color: isSelected(opt) ? activeColor.value : undefined
+  })
+}
+
+const onSelectOption = (opt: NvDropdownOption) => {
+  if (opt.disabled) return
+  if (opt.value !== props.modelValue) {
+    emit('update:modelValue', opt.value)
+    emit('change', opt.value)
+  }
+  close()
+}
+
+const onClickOverlay = () => {
+  if (closeOnClickOverlay.value) {
+    close()
+  }
+}
+
+const onPreventMove = () => {
+  // prevent background scroll bleed
+}
+
+defineExpose({
+  toggle
+})
+</script>
+
+<style lang="scss">
+.nv-dropdown-item {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  overflow: visible;
+}
+
+.nv-dropdown-item__mask {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background-color: var(--nv-overlay-background, rgba(0, 0, 0, 0.55));
+}
+
+.nv-dropdown-item__panel {
+  position: fixed;
+  left: 0;
+  right: 0;
+  display: flex;
+  flex-direction: column;
+  background-color: var(--nv-background-2, #ffffff);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.12);
+  overflow: hidden;
+}
+
+.nv-dropdown-item__panel--down {
+  border-bottom-left-radius: 8px;
+  border-bottom-right-radius: 8px;
+}
+
+.nv-dropdown-item__panel--up {
+  border-top-left-radius: 8px;
+  border-top-right-radius: 8px;
+}
+
+.nv-dropdown-item__scroll {
+  display: flex;
+  flex-direction: column;
+  max-height: 360px;
+}
+
+.nv-dropdown-item__options {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+}
+
+.nv-dropdown-item__option {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 16px;
+  background-color: var(--nv-background-2, #ffffff);
+}
+
+.nv-dropdown-item__option--border {
+  border-top-width: 0.5px;
+  border-top-style: solid;
+  border-top-color: var(--nv-border-color, #ebedf0);
+}
+
+.nv-dropdown-item__option--active {
+  background-color: var(--nv-active-color, #f2f3f5);
+}
+
+.nv-dropdown-item__option--disabled {
+  opacity: 0.5;
+}
+
+.nv-dropdown-item__option-left {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  flex: 1;
+}
+
+.nv-dropdown-item__option-icon {
+  margin-right: 8px;
+}
+
+.nv-dropdown-item__option-text {
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--nv-text-color, #323233);
+}
+
+.nv-dropdown-item__option-text--disabled {
+  color: var(--nv-text-color-3, #969799);
+}
+</style>

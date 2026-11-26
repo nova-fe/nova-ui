@@ -1,0 +1,96 @@
+<template>
+  <view
+    class="nv-collapse"
+    :class="[border ? 'nv-collapse--border' : '', customClass]"
+    :style="rootStyle"
+  >
+    <slot />
+  </view>
+</template>
+
+<script setup lang="ts">
+import { computed } from 'vue'
+import { useChildren } from '../../common/composables/useRelation'
+import { mergeStyle, type StyleInput } from '../../common/utils/style'
+import { COLLAPSE_KEY, type NvCollapseName } from './context'
+
+defineOptions({
+  name: 'NvCollapse',
+  externalClasses: ['custom-class']
+})
+
+const props = withDefaults(
+  defineProps<{
+    modelValue?: NvCollapseName | NvCollapseName[]
+    accordion?: boolean
+    border?: boolean
+    customClass?: string
+    customStyle?: StyleInput
+  }>(),
+  {
+    modelValue: () => [],
+    accordion: false,
+    border: true,
+    customClass: '',
+    customStyle: ''
+  }
+)
+
+const emit = defineEmits<{
+  (e: 'update:modelValue', value: NvCollapseName | NvCollapseName[]): void
+  (e: 'change', value: NvCollapseName | NvCollapseName[]): void
+}>()
+
+const updateName = (name: NvCollapseName | NvCollapseName[]) => {
+  emit('update:modelValue', name)
+  emit('change', name)
+}
+
+const toggle = (name: NvCollapseName, expanded: boolean) => {
+  if (props.accordion) {
+    updateName(expanded ? name : '')
+  } else {
+    const current = Array.isArray(props.modelValue) ? [...props.modelValue] : []
+    if (expanded) {
+      if (!current.includes(name)) {
+        current.push(name)
+      }
+      updateName(current)
+    } else {
+      updateName(current.filter((item) => item !== name))
+    }
+  }
+}
+
+const isExpanded = (name: NvCollapseName): boolean => {
+  if (props.accordion) {
+    return props.modelValue === name
+  }
+  return Array.isArray(props.modelValue) && props.modelValue.includes(name)
+}
+
+useChildren(COLLAPSE_KEY, props, {
+  toggle,
+  isExpanded
+})
+
+const rootStyle = computed(() => mergeStyle(props.customStyle))
+</script>
+
+<style lang="scss">
+.nv-collapse {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  background-color: var(--nv-background-2, #ffffff);
+}
+
+.nv-collapse--border {
+  border-top-width: 0.5px;
+  border-top-style: solid;
+  border-top-color: var(--nv-border-color, #ebedf0);
+  border-bottom-width: 0.5px;
+  border-bottom-style: solid;
+  border-bottom-color: var(--nv-border-color, #ebedf0);
+}
+</style>

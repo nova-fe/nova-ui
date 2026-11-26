@@ -1,0 +1,83 @@
+<template>
+  <view
+    class="nv-steps"
+    :class="[
+      direction === 'vertical' ? 'nv-steps--vertical' : 'nv-steps--horizontal',
+      customClass
+    ]"
+    :style="rootStyle"
+  >
+    <slot />
+  </view>
+</template>
+
+<script setup lang="ts">
+import { computed } from 'vue'
+import { useChildren } from '../../common/composables/useRelation'
+import { mergeStyle, type Numeric, type StyleInput } from '../../common/utils/style'
+import { STEPS_KEY } from './context'
+
+defineOptions({
+  name: 'NvSteps',
+  externalClasses: ['custom-class']
+})
+
+const props = withDefaults(
+  defineProps<{
+    active?: Numeric
+    direction?: 'horizontal' | 'vertical'
+    activeColor?: string
+    inactiveColor?: string
+    activeIcon?: string
+    inactiveIcon?: string
+    finishIcon?: string
+    customClass?: string
+    customStyle?: StyleInput
+  }>(),
+  {
+    active: 0,
+    direction: 'horizontal',
+    activeColor: '#07c160',
+    inactiveColor: '#969799',
+    activeIcon: 'checked',
+    inactiveIcon: '',
+    finishIcon: '',
+    customClass: '',
+    customStyle: ''
+  }
+)
+
+const emit = defineEmits<{
+  (e: 'click-step', index: number): void
+}>()
+
+const onClickStep = (index: number) => {
+  emit('click-step', index)
+}
+
+useChildren(STEPS_KEY, props, {
+  onClickStep
+})
+
+const rootStyle = computed(() => mergeStyle(props.customStyle))
+</script>
+
+<style lang="scss">
+.nv-steps {
+  display: flex;
+  width: 100%;
+  box-sizing: border-box;
+  background-color: var(--nv-background-2, #ffffff);
+}
+
+.nv-steps--horizontal {
+  flex-direction: row;
+  align-items: flex-start;
+  padding: 12px 16px;
+}
+
+.nv-steps--vertical {
+  flex-direction: column;
+  padding: 4px 16px 4px 12px;
+}
+</style>

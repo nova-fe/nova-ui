@@ -1,0 +1,266 @@
+<template>
+  <view
+    v-if="show"
+    class="nv-tag"
+    :class="rootClasses"
+    :style="rootStyle"
+    @click="onClick"
+  >
+    <text
+      v-if="text !== ''"
+      class="nv-tag__text"
+      :class="textClasses"
+      :style="textStyle"
+    >{{ text }}</text>
+    <text
+      v-else
+      class="nv-tag__text"
+      :class="textClasses"
+      :style="textStyle"
+    ><slot /></text>
+    <view v-if="closeable" class="nv-tag__close" @click.stop="onClose">
+      <nv-icon name="cross" :size="10" :color="resolvedTextColor" />
+    </view>
+  </view>
+</template>
+
+<script setup lang="ts">
+import { computed } from 'vue'
+import { useTheme } from '../../common/theme/useTheme'
+import { mergeStyle, type StyleInput } from '../../common/utils/style'
+
+export type NvTagType = 'default' | 'primary' | 'success' | 'warning' | 'danger'
+export type NvTagSize = 'normal' | 'medium' | 'large'
+
+defineOptions({
+  name: 'NvTag',
+  externalClasses: ['custom-class']
+})
+
+const props = withDefaults(
+  defineProps<{
+    type?: NvTagType
+    size?: NvTagSize
+    text?: string
+    color?: string
+    textColor?: string
+    plain?: boolean
+    round?: boolean
+    mark?: boolean
+    closeable?: boolean
+    show?: boolean
+    customClass?: string
+    customStyle?: StyleInput
+  }>(),
+  {
+    type: 'default',
+    size: 'normal',
+    text: '',
+    color: '',
+    textColor: '',
+    plain: false,
+    round: false,
+    mark: false,
+    closeable: false,
+    show: true,
+    customClass: '',
+    customStyle: ''
+  }
+)
+
+const emit = defineEmits<{
+  (e: 'click', event: unknown): void
+  (e: 'close', event: unknown): void
+}>()
+
+const theme = useTheme()
+
+const resolvedTextColor = computed(() => {
+  if (props.textColor) return props.textColor
+  if (props.plain && props.color) return props.color
+  if (props.plain) {
+    if (props.type === 'primary') return theme.getToken('--nv-primary-color', '#1989fa')
+    if (props.type === 'success') return theme.getToken('--nv-success-color', '#07c160')
+    if (props.type === 'warning') return theme.getToken('--nv-warning-color', '#ff976a')
+    if (props.type === 'danger') return theme.getToken('--nv-danger-color', '#ee0a24')
+    return theme.getToken('--nv-text-color-2', '#969799')
+  }
+  return '#ffffff'
+})
+
+const rootClasses = computed(() => {
+  const list: string[] = [
+    `nv-tag--${props.type}`,
+    `nv-tag--${props.size}`
+  ]
+  if (props.plain) {
+    list.push('nv-tag--plain', `nv-tag--plain-${props.type}`)
+  }
+  if (props.round) list.push('nv-tag--round')
+  if (props.mark) list.push('nv-tag--mark')
+  if (props.customClass) list.push(props.customClass)
+  return list
+})
+
+const textClasses = computed(() => [
+  `nv-tag__text--${props.size}`,
+  props.plain ? `nv-tag__text--plain-${props.type}` : 'nv-tag__text--solid'
+])
+
+const rootStyle = computed(() => {
+  const dynamic: Record<string, string | undefined> = {}
+  if (props.color) {
+    if (props.plain) {
+      dynamic.borderColor = props.color
+    } else {
+      dynamic.backgroundColor = props.color
+      dynamic.borderColor = props.color
+    }
+  }
+  return mergeStyle(dynamic, props.customStyle)
+})
+
+const textStyle = computed(() => {
+  if (!props.textColor && !(props.plain && props.color)) return ''
+  return mergeStyle({ color: resolvedTextColor.value })
+})
+
+const onClick = (event: unknown) => emit('click', event)
+const onClose = (event: unknown) => emit('close', event)
+</script>
+
+<style lang="scss">
+.nv-tag {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  align-self: flex-start;
+  border-width: 1px;
+  border-style: solid;
+  border-radius: 2px;
+}
+
+.nv-tag--normal {
+  padding: 0 5px;
+  height: 18px;
+}
+
+.nv-tag--medium {
+  padding: 2px 6px;
+  height: 22px;
+}
+
+.nv-tag--large {
+  padding: 4px 8px;
+  height: 26px;
+  border-radius: 4px;
+}
+
+.nv-tag--round {
+  border-radius: 999px;
+}
+
+.nv-tag--mark {
+  border-top-left-radius: 0px;
+  border-bottom-left-radius: 0px;
+  border-top-right-radius: 999px;
+  border-bottom-right-radius: 999px;
+}
+
+.nv-tag--default {
+  background-color: #969799;
+  border-color: #969799;
+}
+
+.nv-tag--primary {
+  background-color: var(--nv-primary-color, #1989fa);
+  border-color: var(--nv-primary-color, #1989fa);
+}
+
+.nv-tag--success {
+  background-color: var(--nv-success-color, #07c160);
+  border-color: var(--nv-success-color, #07c160);
+}
+
+.nv-tag--warning {
+  background-color: var(--nv-warning-color, #ff976a);
+  border-color: var(--nv-warning-color, #ff976a);
+}
+
+.nv-tag--danger {
+  background-color: var(--nv-danger-color, #ee0a24);
+  border-color: var(--nv-danger-color, #ee0a24);
+}
+
+.nv-tag--plain {
+  background-color: var(--nv-background-2, #ffffff);
+}
+
+.nv-tag--plain-default {
+  border-color: #969799;
+}
+
+.nv-tag--plain-primary {
+  border-color: var(--nv-primary-color, #1989fa);
+}
+
+.nv-tag--plain-success {
+  border-color: var(--nv-success-color, #07c160);
+}
+
+.nv-tag--plain-warning {
+  border-color: var(--nv-warning-color, #ff976a);
+}
+
+.nv-tag--plain-danger {
+  border-color: var(--nv-danger-color, #ee0a24);
+}
+
+.nv-tag__text {
+  line-height: 16px;
+}
+
+.nv-tag__text--normal {
+  font-size: 11px;
+}
+
+.nv-tag__text--medium {
+  font-size: 12px;
+}
+
+.nv-tag__text--large {
+  font-size: 14px;
+}
+
+.nv-tag__text--solid {
+  color: #ffffff;
+}
+
+.nv-tag__text--plain-default {
+  color: #969799;
+}
+
+.nv-tag__text--plain-primary {
+  color: var(--nv-primary-color, #1989fa);
+}
+
+.nv-tag__text--plain-success {
+  color: var(--nv-success-color, #07c160);
+}
+
+.nv-tag__text--plain-warning {
+  color: var(--nv-warning-color, #ff976a);
+}
+
+.nv-tag__text--plain-danger {
+  color: var(--nv-danger-color, #ee0a24);
+}
+
+.nv-tag__close {
+  margin-left: 3px;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+}
+</style>

@@ -1,0 +1,731 @@
+<template>
+  <view
+    class="nv-field"
+    :class="rootClasses"
+    :style="rootStyle"
+    :hover-class="isClickable ? 'nv-field--active' : ''"
+    :hover-stay-time="80"
+  >
+    <view
+      class="nv-field__row"
+      :class="[resolvedLabelAlign === 'top' ? 'nv-field__row--top' : 'nv-field__row--inline']"
+    >
+      <view
+        v-if="hasLabelSection"
+        class="nv-field__label-wrap"
+        :class="labelWrapClasses"
+        :style="labelWrapStyle"
+      >
+        <view
+          v-if="leftIcon || $slots['left-icon']"
+          class="nv-field__left-icon"
+          @click="onClickLeftIcon"
+        >
+          <slot name="left-icon">
+            <nv-icon :name="leftIcon" :size="16" color="#646566" />
+          </slot>
+        </view>
+        <text v-if="required" class="nv-field__required">*</text>
+        <slot name="label">
+          <text
+            v-if="label !== ''"
+            class="nv-field__label-text"
+            :class="labelTextClasses"
+          >{{ labelText }}</text>
+        </slot>
+      </view>
+
+      <view
+        v-else-if="leftIcon || $slots['left-icon']"
+        class="nv-field__left-icon"
+        @click="onClickLeftIcon"
+      >
+        <slot name="left-icon">
+          <nv-icon :name="leftIcon" :size="16" color="#646566" />
+        </slot>
+      </view>
+
+      <view class="nv-field__value">
+        <view class="nv-field__body" @click="onClickInput">
+          <view class="nv-field__control-wrap">
+            <slot name="input">
+              <textarea
+                v-if="type === 'textarea'"
+                class="nv-field__control nv-field__textarea"
+                :class="controlClasses"
+                :style="textareaStyle"
+                :value="displayValue"
+                :placeholder="placeholder"
+                placeholder-class="nv-field__placeholder"
+                :maxlength="maxlength"
+                :show-count="false"
+                :disabled="isDisabled || isReadonly"
+                :auto-height="autosize"
+                @input="onInput"
+                @focus="onFocus"
+                @blur="onBlur"
+              />
+              <input
+                v-else
+                class="nv-field__control nv-field__input"
+                :class="controlClasses"
+                :type="nativeInputType"
+                :password="isPasswordMasked"
+                :value="displayValue"
+                :placeholder="placeholder"
+                placeholder-class="nv-field__placeholder"
+                :maxlength="maxlength"
+                :disabled="isDisabled || isReadonly"
+                @input="onInput"
+                @focus="onFocus"
+                @blur="onBlur"
+              />
+            </slot>
+          </view>
+
+          <view
+            v-if="showClear"
+            class="nv-field__clear"
+            @click.stop="onClear"
+          >
+            <nv-icon name="clear" :size="16" color="#c8c9cc" />
+          </view>
+
+          <view
+            v-if="canTogglePassword"
+            class="nv-field__password-toggle"
+            @click.stop="onTogglePassword"
+          >
+            <nv-icon
+              :name="passwordVisible ? 'eye-o' : 'closed-eye'"
+              :size="18"
+              color="#969799"
+            />
+          </view>
+
+          <view
+            v-if="rightIcon || $slots['right-icon']"
+            class="nv-field__right-icon"
+            @click.stop="onClickRightIcon"
+          >
+            <slot name="right-icon">
+              <nv-icon :name="rightIcon" :size="16" color="#969799" />
+            </slot>
+          </view>
+
+          <view v-if="isLink" class="nv-field__arrow">
+            <nv-icon name="arrow" :size="16" color="#969799" />
+          </view>
+
+          <view v-if="$slots.button" class="nv-field__button">
+            <slot name="button" />
+          </view>
+        </view>
+
+        <view v-if="showWordLimit && maxlength > 0" class="nv-field__word-limit">
+          <text class="nv-field__word-limit-text">{{ displayValue.length }}/{{ maxlength }}</text>
+        </view>
+
+        <view
+          v-if="resolvedShowErrorMessage && activeErrorMessage !== ''"
+          class="nv-field__error"
+          :class="errorClasses"
+        >
+          <text class="nv-field__error-text" :class="errorTextClasses">{{ activeErrorMessage }}</text>
+        </view>
+      </view>
+
+      <view v-if="$slots.extra" class="nv-field__extra">
+        <slot name="extra" />
+      </view>
+    </view>
+
+    <view v-if="border" class="nv-field__hairline" />
+  </view>
+</template>
+
+<script setup lang="ts">
+import { computed, ref, useSlots, watch } from 'vue'
+import { useParent } from '../../common/composables/useRelation'
+import { addUnit, isDef, mergeStyle, type Numeric, type StyleInput } from '../../common/utils/style'
+import {
+  runFieldRules,
+  type NvFieldRule,
+  type NvFieldValidateError,
+  type NvFieldValidateTrigger
+} from '../../common/utils/validator'
+import { FORM_KEY, type NvFormAlign, type NvFormLabelAlign } from '../nv-form/context'
+
+export type NvFieldType = 'text' | 'tel' | 'digit' | 'number' | 'password' | 'textarea'
+
+defineOptions({
+  name: 'NvField',
+  externalClasses: ['custom-class', 'label-class', 'input-class']
+})
+
+const props = withDefaults(
+  defineProps<{
+    modelValue?: Numeric
+    name?: string
+    label?: string
+    type?: NvFieldType
+    placeholder?: string
+    maxlength?: number
+    disabled?: boolean
+    readonly?: boolean
+    required?: boolean
+    colon?: boolean
+    clearable?: boolean
+    showPasswordToggle?: boolean
+    clickable?: boolean
+    isLink?: boolean
+    border?: boolean
+    showWordLimit?: boolean
+    autosize?: boolean
+    rows?: number
+    labelWidth?: Numeric
+    labelAlign?: NvFormLabelAlign
+    inputAlign?: NvFormAlign
+    errorMessage?: string
+    errorMessageAlign?: NvFormAlign
+    leftIcon?: string
+    rightIcon?: string
+    rules?: NvFieldRule[]
+    customClass?: string
+    labelClass?: string
+    inputClass?: string
+    customStyle?: StyleInput
+  }>(),
+  {
+    modelValue: '',
+    name: '',
+    label: '',
+    type: 'text',
+    placeholder: '',
+    maxlength: -1,
+    disabled: undefined,
+    readonly: undefined,
+    required: false,
+    colon: undefined,
+    clearable: false,
+    showPasswordToggle: false,
+    clickable: false,
+    isLink: false,
+    border: true,
+    showWordLimit: false,
+    autosize: false,
+    rows: 2,
+    labelWidth: undefined,
+    labelAlign: undefined,
+    inputAlign: undefined,
+    errorMessage: '',
+    errorMessageAlign: undefined,
+    leftIcon: '',
+    rightIcon: '',
+    rules: () => [],
+    customClass: '',
+    labelClass: '',
+    inputClass: '',
+    customStyle: ''
+  }
+)
+
+const emit = defineEmits<{
+  (e: 'update:modelValue', value: string): void
+  (e: 'focus', event: unknown): void
+  (e: 'blur', event: unknown): void
+  (e: 'clear', event: unknown): void
+  (e: 'toggle-password', visible: boolean): void
+  (e: 'click-input', event: unknown): void
+  (e: 'click-left-icon', event: unknown): void
+  (e: 'click-right-icon', event: unknown): void
+}>()
+
+const slots = useSlots()
+const internalErrorMessage = ref('')
+const passwordVisible = ref(false)
+
+const validate = async (rules?: NvFieldRule[]): Promise<NvFieldValidateError | null> => {
+  const targetRules = rules ?? props.rules ?? []
+  if (targetRules.length === 0) {
+    internalErrorMessage.value = ''
+    return null
+  }
+  const message = await runFieldRules(props.modelValue, targetRules)
+  internalErrorMessage.value = message
+  if (message) {
+    return {
+      name: props.name,
+      message
+    }
+  }
+  return null
+}
+
+const resetValidation = (): void => {
+  internalErrorMessage.value = ''
+}
+
+const { parent } = useParent(FORM_KEY, {
+  name: () => props.name,
+  getValue: () => props.modelValue,
+  validate,
+  resetValidation
+})
+
+const isDisabled = computed(() => Boolean(props.disabled ?? parent?.props.disabled ?? false))
+const isReadonly = computed(() => Boolean(props.readonly ?? parent?.props.readonly ?? false))
+const resolvedColon = computed(() => Boolean(props.colon ?? parent?.props.colon ?? false))
+const resolvedLabelWidth = computed(() => props.labelWidth ?? parent?.props.labelWidth ?? '')
+const resolvedLabelAlign = computed<NvFormLabelAlign>(
+  () => props.labelAlign ?? parent?.props.labelAlign ?? 'left'
+)
+const resolvedInputAlign = computed<NvFormAlign>(
+  () => props.inputAlign ?? parent?.props.inputAlign ?? 'left'
+)
+const resolvedErrorMessageAlign = computed<NvFormAlign>(
+  () => props.errorMessageAlign ?? parent?.props.errorMessageAlign ?? 'left'
+)
+const resolvedShowError = computed(() => Boolean(parent?.props.showError ?? false))
+const resolvedShowErrorMessage = computed(() => Boolean(parent?.props.showErrorMessage ?? true))
+
+const isClickable = computed(() => props.clickable || props.isLink)
+const displayValue = computed(() => (isDef(props.modelValue) ? String(props.modelValue) : ''))
+const hasLabelSection = computed(() => props.label !== '' || Boolean(slots.label))
+const labelText = computed(() => (resolvedColon.value ? `${props.label}:` : props.label))
+
+const activeErrorMessage = computed(() => props.errorMessage || internalErrorMessage.value)
+const hasError = computed(() => activeErrorMessage.value !== '')
+
+const showClear = computed(
+  () => props.clearable && !isDisabled.value && !isReadonly.value && displayValue.value.length > 0
+)
+
+const canTogglePassword = computed(
+  () => props.type === 'password' && props.showPasswordToggle && !isDisabled.value
+)
+
+const isPasswordMasked = computed(() => props.type === 'password' && !passwordVisible.value)
+
+const nativeInputType = computed(() => {
+  if (props.type === 'password') return 'text'
+  if (props.type === 'textarea') return 'text'
+  return props.type
+})
+
+const rootClasses = computed(() => {
+  const list: string[] = []
+  if (isDisabled.value) list.push('nv-field--disabled')
+  if (props.customClass) list.push(props.customClass)
+  return list
+})
+
+const rootStyle = computed(() => mergeStyle(props.customStyle))
+
+const labelWrapClasses = computed(() => {
+  const list: string[] = [`nv-field__label-wrap--${resolvedLabelAlign.value}`]
+  if (props.labelClass) list.push(props.labelClass)
+  return list
+})
+
+const labelWrapStyle = computed(() => {
+  if (resolvedLabelAlign.value === 'top') {
+    return ''
+  }
+  const width = addUnit(resolvedLabelWidth.value)
+  return width ? mergeStyle({ width }) : ''
+})
+
+const labelTextClasses = computed(() => {
+  const list: string[] = [`nv-field__label-text--${resolvedLabelAlign.value}`]
+  if (isDisabled.value) list.push('nv-field__label-text--disabled')
+  return list
+})
+
+const controlClasses = computed(() => {
+  const list: string[] = [`nv-field__control--${resolvedInputAlign.value}`]
+  if (isDisabled.value) list.push('nv-field__control--disabled')
+  if (resolvedShowError.value && hasError.value) list.push('nv-field__control--error')
+  if (props.inputClass) list.push(props.inputClass)
+  return list
+})
+
+const textareaStyle = computed(() => {
+  if (props.autosize) return ''
+  const minHeight = `${Math.max(1, props.rows) * 24}px`
+  return mergeStyle({ height: minHeight })
+})
+
+const errorClasses = computed(() => [`nv-field__error--${resolvedErrorMessageAlign.value}`])
+const errorTextClasses = computed(() => [`nv-field__error-text--${resolvedErrorMessageAlign.value}`])
+
+const filterRulesByTrigger = (trigger: NvFieldValidateTrigger): NvFieldRule[] => {
+  const list = props.rules ?? []
+  return list.filter((rule) => {
+    if (!rule.trigger) {
+      return trigger === 'onBlur'
+    }
+    return Array.isArray(rule.trigger) ? rule.trigger.includes(trigger) : rule.trigger === trigger
+  })
+}
+
+const validateWithTrigger = (trigger: NvFieldValidateTrigger) => {
+  const matched = filterRulesByTrigger(trigger)
+  if (matched.length > 0) {
+    validate(matched)
+  }
+}
+
+const extractInputValue = (event: unknown): string => {
+  if (typeof event === 'string' || typeof event === 'number') {
+    return String(event)
+  }
+  const payload = event as { detail?: { value?: string }; target?: { value?: string } } | null
+  if (payload && payload.detail && isDef(payload.detail.value)) {
+    return String(payload.detail.value)
+  }
+  if (payload && payload.target && isDef(payload.target.value)) {
+    return String(payload.target.value)
+  }
+  return ''
+}
+
+const onInput = (event: unknown) => {
+  if (isDisabled.value || isReadonly.value) return
+  const nextValue = extractInputValue(event)
+  emit('update:modelValue', nextValue)
+}
+
+watch(
+  () => props.modelValue,
+  () => {
+    if (internalErrorMessage.value) {
+      validateWithTrigger('onChange')
+    } else if (filterRulesByTrigger('onChange').length > 0) {
+      validateWithTrigger('onChange')
+    }
+  }
+)
+
+const onFocus = (event: unknown) => {
+  emit('focus', event)
+}
+
+const onBlur = (event: unknown) => {
+  emit('blur', event)
+  validateWithTrigger('onBlur')
+}
+
+const onClear = (event: unknown) => {
+  emit('update:modelValue', '')
+  emit('clear', event)
+}
+
+const onTogglePassword = () => {
+  passwordVisible.value = !passwordVisible.value
+  emit('toggle-password', passwordVisible.value)
+}
+
+const onClickInput = (event: unknown) => {
+  emit('click-input', event)
+}
+
+const onClickLeftIcon = (event: unknown) => {
+  emit('click-left-icon', event)
+}
+
+const onClickRightIcon = (event: unknown) => {
+  emit('click-right-icon', event)
+}
+
+defineExpose({
+  validate,
+  resetValidation
+})
+</script>
+
+<style lang="scss">
+.nv-field {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  box-sizing: border-box;
+  padding: 10px 16px;
+  background-color: var(--nv-cell-background, #ffffff);
+}
+
+.nv-field--active {
+  background-color: var(--nv-active-color, #f2f3f5);
+}
+
+.nv-field--disabled {
+  opacity: 0.7;
+}
+
+.nv-field__row {
+  display: flex;
+  width: 100%;
+}
+
+.nv-field__row--inline {
+  flex-direction: row;
+  align-items: flex-start;
+}
+
+.nv-field__row--top {
+  flex-direction: column;
+  align-items: stretch;
+}
+
+.nv-field__label-wrap {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  flex-shrink: 0;
+  width: 88px;
+  margin-right: 12px;
+  min-height: 24px;
+}
+
+.nv-field__label-wrap--left {
+  justify-content: flex-start;
+}
+
+.nv-field__label-wrap--center {
+  justify-content: center;
+}
+
+.nv-field__label-wrap--right {
+  justify-content: flex-end;
+}
+
+.nv-field__label-wrap--top {
+  width: 100%;
+  margin-right: 0px;
+  margin-bottom: 6px;
+  justify-content: flex-start;
+}
+
+.nv-field__left-icon {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  height: 24px;
+  margin-right: 6px;
+  flex-shrink: 0;
+}
+
+.nv-field__required {
+  font-size: 14px;
+  line-height: 24px;
+  color: var(--nv-danger-color, #ee0a24);
+  margin-right: 2px;
+}
+
+.nv-field__label-text {
+  font-size: 14px;
+  line-height: 24px;
+  color: var(--nv-cell-text-color, #323233);
+}
+
+.nv-field__label-text--left {
+  text-align: left;
+}
+
+.nv-field__label-text--center {
+  text-align: center;
+}
+
+.nv-field__label-text--right {
+  text-align: right;
+}
+
+.nv-field__label-text--top {
+  text-align: left;
+}
+
+.nv-field__label-text--disabled {
+  color: var(--nv-text-color-3, #c8c9cc);
+}
+
+.nv-field__value {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.nv-field__body {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  width: 100%;
+  min-height: 24px;
+}
+
+.nv-field__control-wrap {
+  flex: 1;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  min-width: 0;
+}
+
+.nv-field__control {
+  flex: 1;
+  width: 100%;
+  font-size: 14px;
+  line-height: 24px;
+  color: var(--nv-text-color, #323233);
+  background-color: transparent;
+}
+
+.nv-field__input {
+  height: 24px;
+}
+
+.nv-field__textarea {
+  min-height: 48px;
+}
+
+.nv-field__control--left {
+  text-align: left;
+}
+
+.nv-field__control--center {
+  text-align: center;
+}
+
+.nv-field__control--right {
+  text-align: right;
+}
+
+.nv-field__control--disabled {
+  color: var(--nv-text-color-3, #c8c9cc);
+}
+
+.nv-field__control--error {
+  color: var(--nv-danger-color, #ee0a24);
+}
+
+.nv-field__placeholder {
+  color: var(--nv-text-color-3, #c8c9cc);
+  font-size: 14px;
+}
+
+.nv-field__clear {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  padding-left: 8px;
+  height: 24px;
+  flex-shrink: 0;
+}
+
+.nv-field__password-toggle {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  padding-left: 8px;
+  height: 24px;
+  flex-shrink: 0;
+}
+
+.nv-field__right-icon {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  padding-left: 8px;
+  height: 24px;
+  flex-shrink: 0;
+}
+
+.nv-field__arrow {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  padding-left: 4px;
+  height: 24px;
+  flex-shrink: 0;
+}
+
+.nv-field__button {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  padding-left: 8px;
+  flex-shrink: 0;
+}
+
+.nv-field__extra {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  padding-left: 8px;
+  flex-shrink: 0;
+}
+
+.nv-field__word-limit {
+  display: flex;
+  flex-direction: row;
+  justify-content: flex-end;
+  margin-top: 4px;
+}
+
+.nv-field__word-limit-text {
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--nv-text-color-2, #969799);
+}
+
+.nv-field__error {
+  display: flex;
+  flex-direction: row;
+  margin-top: 4px;
+}
+
+.nv-field__error--left {
+  justify-content: flex-start;
+}
+
+.nv-field__error--center {
+  justify-content: center;
+}
+
+.nv-field__error--right {
+  justify-content: flex-end;
+}
+
+.nv-field__error-text {
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--nv-danger-color, #ee0a24);
+}
+
+.nv-field__error-text--left {
+  text-align: left;
+}
+
+.nv-field__error-text--center {
+  text-align: center;
+}
+
+.nv-field__error-text--right {
+  text-align: right;
+}
+
+.nv-field__hairline {
+  position: absolute;
+  left: 16px;
+  right: 16px;
+  bottom: 0;
+  height: 0.5px;
+  background-color: var(--nv-cell-border-color, #ebedf0);
+}
+</style>

@@ -1,0 +1,128 @@
+<template>
+  <view
+    class="nv-checkbox-group"
+    :class="rootClasses"
+    :style="rootStyle"
+  >
+    <slot />
+  </view>
+</template>
+
+<script setup lang="ts">
+import { computed } from 'vue'
+import { useChildren } from '../../common/composables/useRelation'
+import { mergeStyle, type Numeric, type StyleInput } from '../../common/utils/style'
+import {
+  CHECKBOX_GROUP_KEY,
+  type NvCheckboxGroupDirection,
+  type NvCheckboxShape
+} from './context'
+
+export interface NvCheckboxToggleAllOptions {
+  checked?: boolean
+  skipDisabled?: boolean
+}
+
+defineOptions({
+  name: 'NvCheckboxGroup',
+  externalClasses: ['custom-class']
+})
+
+const props = withDefaults(
+  defineProps<{
+    modelValue?: unknown[]
+    disabled?: boolean
+    max?: number
+    direction?: NvCheckboxGroupDirection
+    iconSize?: Numeric
+    checkedColor?: string
+    shape?: NvCheckboxShape
+    customClass?: string
+    customStyle?: StyleInput
+  }>(),
+  {
+    modelValue: () => [],
+    disabled: false,
+    max: 0,
+    direction: 'vertical',
+    iconSize: 20,
+    checkedColor: '',
+    shape: 'round',
+    customClass: '',
+    customStyle: ''
+  }
+)
+
+const emit = defineEmits<{
+  (e: 'update:modelValue', value: unknown[]): void
+  (e: 'change', value: unknown[]): void
+}>()
+
+const updateValue = (value: unknown[]) => {
+  emit('update:modelValue', value)
+  emit('change', value)
+}
+
+const { children } = useChildren(CHECKBOX_GROUP_KEY, props, { updateValue })
+
+const rootClasses = computed(() => {
+  const list: string[] = [`nv-checkbox-group--${props.direction}`]
+  if (props.customClass) list.push(props.customClass)
+  return list
+})
+
+const rootStyle = computed(() => mergeStyle(props.customStyle))
+
+const toggleAll = (options?: boolean | NvCheckboxToggleAllOptions) => {
+  const opts: NvCheckboxToggleAllOptions =
+    typeof options === 'boolean' ? { checked: options } : options ?? {}
+
+  const currentSet = new Set(props.modelValue)
+  const nextList: unknown[] = []
+
+  children.forEach((child) => {
+    const itemName = child.exposed.name()
+    if (itemName === undefined) return
+    const itemDisabled = child.exposed.disabled()
+    const isCurrentlyChecked = currentSet.has(itemName)
+
+    if (opts.skipDisabled && itemDisabled) {
+      if (isCurrentlyChecked) {
+        nextList.push(itemName)
+      }
+      return
+    }
+
+    const shouldCheck = opts.checked !== undefined ? opts.checked : !isCurrentlyChecked
+    if (shouldCheck) {
+      if (props.max <= 0 || nextList.length < props.max) {
+        nextList.push(itemName)
+      }
+    }
+  })
+
+  updateValue(nextList)
+}
+
+defineExpose({
+  toggleAll
+})
+</script>
+
+<style lang="scss">
+.nv-checkbox-group {
+  display: flex;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.nv-checkbox-group--vertical {
+  flex-direction: column;
+}
+
+.nv-checkbox-group--horizontal {
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+}
+</style>

@@ -1,0 +1,142 @@
+<template>
+  <view class="nv-text-ellipsis" :class="[customClass]" :style="rootStyle">
+    <text
+      class="nv-text-ellipsis__text"
+      :class="[!expanded ? 'nv-text-ellipsis__text--clamped' : '']"
+      :style="textClampStyle"
+      :max-lines="expanded ? 999 : parsedRows"
+    >{{ displayText }}</text>
+
+    <view
+      v-if="showAction"
+      class="nv-text-ellipsis__action"
+      @click="onClickAction"
+    >
+      <slot name="action" :expanded="expanded">
+        <text class="nv-text-ellipsis__action-text">{{ actionText }}</text>
+      </slot>
+    </view>
+  </view>
+</template>
+
+<script setup lang="ts">
+import { computed, ref } from 'vue'
+import { mergeStyle, type Numeric, type StyleInput } from '../../common/utils/style'
+
+defineOptions({
+  name: 'NvTextEllipsis',
+  externalClasses: ['custom-class']
+})
+
+const props = withDefaults(
+  defineProps<{
+    content?: string
+    rows?: Numeric
+    expandText?: string
+    collapseText?: string
+    dots?: string
+    position?: 'end' | 'start' | 'middle'
+    customClass?: string
+    customStyle?: StyleInput
+  }>(),
+  {
+    content: '',
+    rows: 1,
+    expandText: '展开',
+    collapseText: '收起',
+    dots: '...',
+    position: 'end',
+    customClass: '',
+    customStyle: ''
+  }
+)
+
+const emit = defineEmits<{
+  (e: 'click-action', event: unknown): void
+}>()
+
+const expanded = ref(false)
+
+const parsedRows = computed(() => {
+  const num = parseInt(String(props.rows), 10)
+  return Number.isNaN(num) || num <= 0 ? 1 : num
+})
+
+const estimatedMaxChars = computed(() => parsedRows.value * 24)
+
+const isOverflowLikely = computed(() => (props.content?.length || 0) > estimatedMaxChars.value)
+
+const displayText = computed(() => {
+  const raw = props.content || ''
+  if (expanded.value || props.position === 'end' || !isOverflowLikely.value) {
+    return raw
+  }
+
+  const limit = Math.max(6, estimatedMaxChars.value - props.dots.length)
+  if (props.position === 'start') {
+    return `${props.dots}${raw.slice(raw.length - limit)}`
+  }
+
+  const half = Math.floor(limit / 2)
+  const tail = Math.max(1, limit - half)
+  return `${raw.slice(0, half)}${props.dots}${raw.slice(raw.length - tail)}`
+})
+
+const actionText = computed(() => (expanded.value ? props.collapseText : props.expandText))
+
+const showAction = computed(() => Boolean(actionText.value) && Boolean(props.content))
+
+const rootStyle = computed(() => mergeStyle(props.customStyle))
+
+const textClampStyle = computed(() => {
+  if (expanded.value) return ''
+  let clamp = ''
+  // #ifndef APP
+  clamp = `display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:${parsedRows.value};overflow:hidden;`
+  // #endif
+  return clamp
+})
+
+const toggle = (next = !expanded.value) => {
+  expanded.value = next
+}
+
+const onClickAction = (event: unknown) => {
+  toggle()
+  emit('click-action', event)
+}
+
+defineExpose({
+  toggle
+})
+</script>
+
+<style lang="scss">
+.nv-text-ellipsis {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+}
+
+.nv-text-ellipsis__text {
+  font-size: 14px;
+  line-height: 22px;
+  color: var(--nv-text-color, #323233);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.nv-text-ellipsis__action {
+  margin-top: 2px;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: flex-end;
+}
+
+.nv-text-ellipsis__action-text {
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--nv-primary-color, #1989fa);
+}
+</style>

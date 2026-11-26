@@ -1,0 +1,428 @@
+<template>
+  <view
+    class="nv-area"
+    :class="[customClass]"
+    :style="rootStyle"
+  >
+    <view class="nv-area__toolbar">
+      <view
+        class="nv-area__action"
+        hover-class="nv-area__action--active"
+        :hover-stay-time="80"
+        @click="onCancel"
+      >
+        <text class="nv-area__cancel-text">{{ cancelButtonText }}</text>
+      </view>
+      <view class="nv-area__title-wrap">
+        <text class="nv-area__title-text" :max-lines="1">{{ title }}</text>
+      </view>
+      <view
+        class="nv-area__action"
+        hover-class="nv-area__action--active"
+        :hover-stay-time="80"
+        @click="onConfirm"
+      >
+        <text class="nv-area__confirm-text">{{ confirmButtonText }}</text>
+      </view>
+    </view>
+
+    <view class="nv-area__hairline" />
+
+    <picker-view
+      class="nv-area__picker"
+      :style="pickerStyle"
+      :value="pickerValue"
+      :indicator-style="indicatorStyle"
+      @change="onPickerChange"
+    >
+      <picker-view-column v-if="colCount >= 1" class="nv-area__column">
+        <view
+          v-for="item in provinceOptions"
+          :key="item.code"
+          class="nv-area__item"
+          :style="itemStyle"
+        >
+          <text class="nv-area__item-text" :max-lines="1">{{ item.name }}</text>
+        </view>
+      </picker-view-column>
+
+      <picker-view-column v-if="colCount >= 2" class="nv-area__column">
+        <view
+          v-for="item in cityOptions"
+          :key="item.code"
+          class="nv-area__item"
+          :style="itemStyle"
+        >
+          <text class="nv-area__item-text" :max-lines="1">{{ item.name }}</text>
+        </view>
+      </picker-view-column>
+
+      <picker-view-column v-if="colCount >= 3" class="nv-area__column">
+        <view
+          v-for="item in countyOptions"
+          :key="item.code"
+          class="nv-area__item"
+          :style="itemStyle"
+        >
+          <text class="nv-area__item-text" :max-lines="1">{{ item.name }}</text>
+        </view>
+      </picker-view-column>
+    </picker-view>
+  </view>
+</template>
+
+<script setup lang="ts">
+import { computed, ref, watch } from 'vue'
+import { DEFAULT_AREA_LIST, type NvAreaList } from '../../common/data/area'
+import { addUnit, mergeStyle, type StyleInput } from '../../common/utils/style'
+
+export interface NvAreaOption {
+  code: string
+  name: string
+}
+
+export interface NvAreaChangePayload {
+  selectedValues: string[]
+  selectedOptions: NvAreaOption[]
+  selectedIndexes: number[]
+}
+
+defineOptions({
+  name: 'NvArea',
+  externalClasses: ['custom-class']
+})
+
+const props = withDefaults(
+  defineProps<{
+    modelValue?: string
+    title?: string
+    areaList?: NvAreaList
+    columnsNum?: number
+    confirmButtonText?: string
+    cancelButtonText?: string
+    itemHeight?: number
+    visibleOptionNum?: number
+    customClass?: string
+    customStyle?: StyleInput
+  }>(),
+  {
+    modelValue: '',
+    title: '选择地区',
+    areaList: () => DEFAULT_AREA_LIST,
+    columnsNum: 3,
+    confirmButtonText: '确认',
+    cancelButtonText: '取消',
+    itemHeight: 44,
+    visibleOptionNum: 5,
+    customClass: '',
+    customStyle: ''
+  }
+)
+
+const emit = defineEmits<{
+  (e: 'update:modelValue', code: string): void
+  (e: 'confirm', payload: NvAreaChangePayload): void
+  (e: 'cancel', payload: NvAreaChangePayload): void
+  (e: 'change', payload: NvAreaChangePayload): void
+}>()
+
+const colCount = computed(() => {
+  const num = Number(props.columnsNum)
+  if (num <= 1) return 1
+  if (num === 2) return 2
+  return 3
+})
+
+const selectedIndexes = ref<number[]>([0, 0, 0])
+
+const toSortedOptions = (map: Record<string, string> | undefined, prefix = ''): NvAreaOption[] => {
+  if (!map) return []
+  return Object.keys(map)
+    .filter((code) => (prefix ? code.startsWith(prefix) : true))
+    .sort()
+    .map((code) => ({
+      code,
+      name: map[code]
+    }))
+}
+
+const provinceOptions = computed<NvAreaOption[]>(() =>
+  toSortedOptions(props.areaList?.province_list)
+)
+
+const cityOptions = computed<NvAreaOption[]>(() => {
+  const province = provinceOptions.value[selectedIndexes.value[0]]
+  if (!province) return []
+  return toSortedOptions(props.areaList?.city_list, province.code.slice(0, 2))
+})
+
+const countyOptions = computed<NvAreaOption[]>(() => {
+  const city = cityOptions.value[selectedIndexes.value[1]]
+  if (!city) return []
+  return toSortedOptions(props.areaList?.county_list, city.code.slice(0, 4))
+})
+
+const pickerValue = computed<number[]>(() => selectedIndexes.value.slice(0, colCount.value))
+
+const clampIndex = (idx: number, len: number): number => {
+  if (len <= 0) return 0
+  if (idx < 0) return 0
+  if (idx >= len) return len - 1
+  return idx
+}
+
+const syncFromModelValue = (code: string) => {
+  const provinces = provinceOptions.value
+  if (provinces.length === 0) {
+    selectedIndexes.value = [0, 0, 0]
+    return
+  }
+
+  let pIdx = 0
+  let cIdx = 0
+  let dIdx = 0
+
+  if (code && code.length >= 2) {
+    const pPrefix = code.slice(0, 2)
+    const foundP = provinces.findIndex((item) => item.code.slice(0, 2) === pPrefix)
+    if (foundP >= 0) {
+      pIdx = foundP
+    }
+  }
+
+  const province = provinces[pIdx]
+  const cities = province ? toSortedOptions(props.areaList?.city_list, province.code.slice(0, 2)) : []
+  if (code && code.length >= 4 && cities.length > 0) {
+    const cPrefix = code.slice(0, 4)
+    const foundC = cities.findIndex((item) => item.code.slice(0, 4) === cPrefix)
+    if (foundC >= 0) {
+      cIdx = foundC
+    }
+  }
+
+  const city = cities[cIdx]
+  const counties = city ? toSortedOptions(props.areaList?.county_list, city.code.slice(0, 4)) : []
+  if (code && code.length >= 6 && counties.length > 0) {
+    const foundD = counties.findIndex((item) => item.code === code)
+    if (foundD >= 0) {
+      dIdx = foundD
+    }
+  }
+
+  selectedIndexes.value = [pIdx, cIdx, dIdx]
+}
+
+watch(
+  [() => props.modelValue, () => props.areaList, () => props.columnsNum],
+  () => {
+    syncFromModelValue(props.modelValue)
+  },
+  { immediate: true }
+)
+
+const buildPayload = (): NvAreaChangePayload => {
+  const options: NvAreaOption[] = []
+  const values: string[] = []
+  const indexes: number[] = []
+
+  if (colCount.value >= 1) {
+    const pIdx = clampIndex(selectedIndexes.value[0], provinceOptions.value.length)
+    const pOpt = provinceOptions.value[pIdx]
+    indexes.push(pIdx)
+    if (pOpt) {
+      options.push(pOpt)
+      values.push(pOpt.code)
+    }
+  }
+
+  if (colCount.value >= 2) {
+    const cIdx = clampIndex(selectedIndexes.value[1], cityOptions.value.length)
+    const cOpt = cityOptions.value[cIdx]
+    indexes.push(cIdx)
+    if (cOpt) {
+      options.push(cOpt)
+      values.push(cOpt.code)
+    }
+  }
+
+  if (colCount.value >= 3) {
+    const dIdx = clampIndex(selectedIndexes.value[2], countyOptions.value.length)
+    const dOpt = countyOptions.value[dIdx]
+    indexes.push(dIdx)
+    if (dOpt) {
+      options.push(dOpt)
+      values.push(dOpt.code)
+    }
+  }
+
+  return {
+    selectedValues: values,
+    selectedOptions: options,
+    selectedIndexes: indexes
+  }
+}
+
+const getActiveCode = (payload: NvAreaChangePayload): string => {
+  if (payload.selectedValues.length === 0) return ''
+  return payload.selectedValues[payload.selectedValues.length - 1]
+}
+
+const onPickerChange = (event: unknown) => {
+  const e = event as { detail?: { value?: number[] } }
+  const nextRaw = e?.detail?.value ?? []
+  const prev = selectedIndexes.value
+
+  let nextP = clampIndex(nextRaw[0] ?? 0, provinceOptions.value.length)
+  let nextC = nextRaw[1] ?? 0
+  let nextD = nextRaw[2] ?? 0
+
+  if (nextP !== prev[0]) {
+    nextC = 0
+    nextD = 0
+  } else if (nextC !== prev[1]) {
+    nextD = 0
+  }
+
+  const nextProvince = provinceOptions.value[nextP]
+  const nextCities = nextProvince
+    ? toSortedOptions(props.areaList?.city_list, nextProvince.code.slice(0, 2))
+    : []
+  nextC = clampIndex(nextC, nextCities.length)
+
+  const nextCity = nextCities[nextC]
+  const nextCounties = nextCity
+    ? toSortedOptions(props.areaList?.county_list, nextCity.code.slice(0, 4))
+    : []
+  nextD = clampIndex(nextD, nextCounties.length)
+
+  selectedIndexes.value = [nextP, nextC, nextD]
+
+  const payload = buildPayload()
+  const activeCode = getActiveCode(payload)
+  emit('update:modelValue', activeCode)
+  emit('change', payload)
+}
+
+const onCancel = () => {
+  emit('cancel', buildPayload())
+}
+
+const onConfirm = () => {
+  const payload = buildPayload()
+  const activeCode = getActiveCode(payload)
+  emit('update:modelValue', activeCode)
+  emit('confirm', payload)
+}
+
+const rootStyle = computed(() => mergeStyle(props.customStyle))
+
+const pickerStyle = computed(() =>
+  mergeStyle({
+    height: addUnit(props.itemHeight * props.visibleOptionNum)
+  })
+)
+
+const itemStyle = computed(() =>
+  mergeStyle({
+    height: addUnit(props.itemHeight)
+  })
+)
+
+const indicatorStyle = computed(() => `height:${props.itemHeight}px;`)
+</script>
+
+<style lang="scss">
+.nv-area {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  background-color: var(--nv-background-2, #ffffff);
+  box-sizing: border-box;
+}
+
+.nv-area__toolbar {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  height: 44px;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.nv-area__action {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  height: 44px;
+  padding: 0 16px;
+  flex-shrink: 0;
+}
+
+.nv-area__action--active {
+  opacity: 0.6;
+}
+
+.nv-area__cancel-text {
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--nv-text-color-2, #969799);
+}
+
+.nv-area__confirm-text {
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 500;
+  color: var(--nv-primary-color, #1989fa);
+}
+
+.nv-area__title-wrap {
+  flex: 1;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  padding: 0 8px;
+  min-width: 0;
+}
+
+.nv-area__title-text {
+  font-size: 16px;
+  line-height: 22px;
+  font-weight: 500;
+  color: var(--nv-text-color, #323233);
+  text-align: center;
+}
+
+.nv-area__hairline {
+  width: 100%;
+  height: 0.5px;
+  background-color: var(--nv-border-color, #ebedf0);
+}
+
+.nv-area__picker {
+  width: 100%;
+  height: 220px;
+}
+
+.nv-area__column {
+  flex: 1;
+}
+
+.nv-area__item {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  padding: 0 6px;
+  box-sizing: border-box;
+}
+
+.nv-area__item-text {
+  font-size: 15px;
+  line-height: 22px;
+  color: var(--nv-text-color, #323233);
+  text-align: center;
+}
+</style>

@@ -1,0 +1,170 @@
+<template>
+  <view
+    v-if="show"
+    class="nv-notify"
+    :class="[
+      `nv-notify--${type}`,
+      `nv-notify--${position}`,
+      safeAreaInsetTop && position === 'top' ? 'nv-notify--safe-top' : '',
+      customClass
+    ]"
+    :style="rootStyle"
+    @click="onClick"
+  >
+    <slot>
+      <text class="nv-notify__text" :style="textStyle">{{ message }}</text>
+    </slot>
+  </view>
+</template>
+
+<script setup lang="ts">
+import { computed, onBeforeUnmount, watch } from 'vue'
+import type { NvNotifyPosition, NvNotifyType } from '../../common/portal/registry'
+import { mergeStyle, type Numeric, type StyleInput } from '../../common/utils/style'
+
+export type { NvNotifyPosition, NvNotifyType }
+
+defineOptions({
+  name: 'NvNotify',
+  externalClasses: ['custom-class']
+})
+
+const props = withDefaults(
+  defineProps<{
+    show?: boolean
+    type?: NvNotifyType
+    message?: Numeric
+    duration?: number
+    color?: string
+    background?: string
+    position?: NvNotifyPosition
+    zIndex?: number
+    safeAreaInsetTop?: boolean
+    customClass?: string
+    customStyle?: StyleInput
+  }>(),
+  {
+    show: false,
+    type: 'danger',
+    message: '',
+    duration: 3000,
+    color: '',
+    background: '',
+    position: 'top',
+    zIndex: 3100,
+    safeAreaInsetTop: false,
+    customClass: '',
+    customStyle: ''
+  }
+)
+
+const emit = defineEmits<{
+  (e: 'update:show', value: boolean): void
+  (e: 'click', event: unknown): void
+  (e: 'close'): void
+}>()
+
+let timer: ReturnType<typeof setTimeout> | null = null
+
+const clearTimer = () => {
+  if (timer) {
+    clearTimeout(timer)
+    timer = null
+  }
+}
+
+const scheduleAutoClose = () => {
+  clearTimer()
+  if (props.show && props.duration > 0) {
+    timer = setTimeout(() => {
+      emit('update:show', false)
+      emit('close')
+    }, props.duration)
+  }
+}
+
+watch(
+  () => [props.show, props.duration, props.message, props.type],
+  () => {
+    if (props.show) {
+      scheduleAutoClose()
+    } else {
+      clearTimer()
+    }
+  },
+  { immediate: true }
+)
+
+onBeforeUnmount(() => {
+  clearTimer()
+})
+
+const rootStyle = computed(() =>
+  mergeStyle(
+    {
+      zIndex: props.zIndex,
+      backgroundColor: props.background || undefined
+    },
+    props.customStyle
+  )
+)
+
+const textStyle = computed(() =>
+  mergeStyle({
+    color: props.color || undefined
+  })
+)
+
+const onClick = (event: unknown) => {
+  emit('click', event)
+}
+</script>
+
+<style lang="scss">
+.nv-notify {
+  position: fixed;
+  left: 0;
+  right: 0;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  padding: 8px 16px;
+  box-sizing: border-box;
+}
+
+.nv-notify--top {
+  top: 0;
+}
+
+.nv-notify--bottom {
+  bottom: 0;
+}
+
+.nv-notify--safe-top {
+  padding-top: var(--uni-safe-area-inset-top, 0px);
+}
+
+.nv-notify--primary {
+  background-color: var(--nv-primary-color, #1989fa);
+}
+
+.nv-notify--success {
+  background-color: var(--nv-success-color, #07c160);
+}
+
+.nv-notify--danger {
+  background-color: var(--nv-danger-color, #ee0a24);
+}
+
+.nv-notify--warning {
+  background-color: var(--nv-warning-color, #ff976a);
+}
+
+.nv-notify__text {
+  font-size: 14px;
+  line-height: 20px;
+  color: #ffffff;
+  text-align: center;
+}
+</style>

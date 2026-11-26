@@ -1,0 +1,186 @@
+<template>
+  <view
+    class="nv-action-bar-button"
+    :class="rootClasses"
+    :style="rootStyle"
+    :hover-class="isInteractive ? 'nv-action-bar-button--active' : ''"
+    :hover-stay-time="80"
+    @click="onClick"
+  >
+    <nv-loading v-if="loading" :size="16" color="#ffffff" />
+    <nv-icon
+      v-else-if="icon"
+      :name="icon"
+      :size="16"
+      color="#ffffff"
+      custom-class="nv-action-bar-button__icon"
+    />
+    <text
+      v-if="text !== ''"
+      class="nv-action-bar-button__text"
+      :class="[loading || icon ? 'nv-action-bar-button__text--ml' : '']"
+      :max-lines="1"
+    >{{ text }}</text>
+    <text
+      v-else-if="$slots.default"
+      class="nv-action-bar-button__text"
+      :class="[loading || icon ? 'nv-action-bar-button__text--ml' : '']"
+      :max-lines="1"
+    >
+      <slot />
+    </text>
+  </view>
+</template>
+
+<script setup lang="ts">
+import { computed } from 'vue'
+import { useParent } from '../../common/composables/useRelation'
+import { mergeStyle, type StyleInput } from '../../common/utils/style'
+import { ACTION_BAR_KEY } from '../nv-action-bar/context'
+
+export type NvActionBarButtonType = 'primary' | 'warning' | 'danger'
+
+defineOptions({
+  name: 'NvActionBarButton',
+  externalClasses: ['custom-class']
+})
+
+const props = withDefaults(
+  defineProps<{
+    type?: NvActionBarButtonType
+    text?: string
+    color?: string
+    icon?: string
+    disabled?: boolean
+    loading?: boolean
+    customClass?: string
+    customStyle?: StyleInput
+  }>(),
+  {
+    type: 'danger',
+    text: '',
+    color: '',
+    icon: '',
+    disabled: false,
+    loading: false,
+    customClass: '',
+    customStyle: ''
+  }
+)
+
+const emit = defineEmits<{
+  (e: 'click', event: unknown): void
+}>()
+
+const { parent, index } = useParent(ACTION_BAR_KEY, { kind: 'button' })
+
+const isInteractive = computed(() => !props.disabled && !props.loading)
+
+const isFirst = computed(() => {
+  if (!parent || index.value === -1) return true
+  const prev = parent.children[index.value - 1]
+  return !prev || prev.exposed.kind !== 'button'
+})
+
+const isLast = computed(() => {
+  if (!parent || index.value === -1) return true
+  const next = parent.children[index.value + 1]
+  return !next || next.exposed.kind !== 'button'
+})
+
+const rootClasses = computed(() => {
+  const list: string[] = [`nv-action-bar-button--${props.type}`]
+  if (isFirst.value) list.push('nv-action-bar-button--first')
+  if (isLast.value) list.push('nv-action-bar-button--last')
+  if (props.disabled) list.push('nv-action-bar-button--disabled')
+  if (props.loading) list.push('nv-action-bar-button--loading')
+  if (props.customClass) list.push(props.customClass)
+  return list
+})
+
+const rootStyle = computed(() => {
+  const colorStyle: Record<string, string | undefined> = {}
+  if (props.color) {
+    if (props.color.includes('gradient')) {
+      colorStyle.backgroundImage = props.color
+    } else {
+      colorStyle.backgroundColor = props.color
+      colorStyle.backgroundImage = 'none'
+    }
+  }
+  return mergeStyle(colorStyle, props.customStyle)
+})
+
+const onClick = (event: unknown) => {
+  if (!isInteractive.value) return
+  emit('click', event)
+}
+</script>
+
+<style lang="scss">
+.nv-action-bar-button {
+  flex: 1;
+  height: 40px;
+  padding: 0 12px;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  overflow: hidden;
+}
+
+.nv-action-bar-button--primary {
+  background-color: var(--nv-primary-color, #1989fa);
+}
+
+.nv-action-bar-button--warning {
+  background-image: linear-gradient(to right, #ffd01e, #ff8917);
+  background-color: var(--nv-warning-color, #ff976a);
+}
+
+.nv-action-bar-button--danger {
+  background-image: linear-gradient(to right, #ff6034, #ee0a24);
+  background-color: var(--nv-danger-color, #ee0a24);
+}
+
+.nv-action-bar-button--first {
+  margin-left: 5px;
+  border-top-left-radius: 999px;
+  border-bottom-left-radius: 999px;
+}
+
+.nv-action-bar-button--last {
+  margin-right: 5px;
+  border-top-right-radius: 999px;
+  border-bottom-right-radius: 999px;
+}
+
+.nv-action-bar-button--active {
+  opacity: 0.75;
+}
+
+.nv-action-bar-button--disabled {
+  opacity: 0.5;
+}
+
+.nv-action-bar-button--loading {
+  opacity: 0.85;
+}
+
+.nv-action-bar-button__icon {
+  margin-right: 4px;
+}
+
+.nv-action-bar-button__text {
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 500;
+  color: #ffffff;
+  text-align: center;
+}
+
+.nv-action-bar-button__text--ml {
+  margin-left: 4px;
+}
+</style>

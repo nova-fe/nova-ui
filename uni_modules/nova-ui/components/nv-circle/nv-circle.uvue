@@ -1,0 +1,286 @@
+<template>
+  <view class="nv-circle" :class="[customClass]" :style="rootStyle">
+    <view class="nv-circle__layer" :style="layerStyle" />
+    <view class="nv-circle__rings" :style="ringsContainerStyle">
+      <view class="nv-circle__half nv-circle__half--right" :style="halfStyle">
+        <view class="nv-circle__ring nv-circle__ring--right" :style="rightRingStyle" />
+      </view>
+      <view class="nv-circle__half nv-circle__half--left" :style="halfStyle">
+        <view class="nv-circle__ring nv-circle__ring--left" :style="leftRingStyle" />
+      </view>
+    </view>
+    <view class="nv-circle__text-wrap">
+      <slot>
+        <text v-if="text" class="nv-circle__text">{{ text }}</text>
+      </slot>
+    </view>
+  </view>
+</template>
+
+<script setup lang="ts">
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { isDef, mergeStyle, type Numeric, type StyleInput } from '../../common/utils/style'
+
+defineOptions({
+  name: 'NvCircle',
+  externalClasses: ['custom-class']
+})
+
+const props = withDefaults(
+  defineProps<{
+    currentRate?: number
+    rate?: number
+    size?: Numeric
+    color?: string
+    layerColor?: string
+    fill?: string
+    text?: string
+    strokeWidth?: Numeric
+    clockwise?: boolean
+    speed?: number
+    customClass?: string
+    customStyle?: StyleInput
+  }>(),
+  {
+    currentRate: undefined,
+    rate: 100,
+    size: 100,
+    color: '#1989fa',
+    layerColor: '#ebedf0',
+    fill: 'none',
+    text: '',
+    strokeWidth: 40,
+    clockwise: true,
+    speed: 0,
+    customClass: '',
+    customStyle: ''
+  }
+)
+
+const emit = defineEmits<{
+  (e: 'update:currentRate', value: number): void
+}>()
+
+const clampRate = (val: number): number => Math.min(Math.max(val, 0), 100)
+
+const parseSizePx = (val: Numeric): number => {
+  if (typeof val === 'number') {
+    return val > 0 ? val : 100
+  }
+  const parsed = parseFloat(String(val))
+  return Number.isNaN(parsed) || parsed <= 0 ? 100 : parsed
+}
+
+const innerRate = ref<number>(
+  clampRate(isDef(props.currentRate) ? props.currentRate : props.rate)
+)
+
+let timer: ReturnType<typeof setInterval> | null = null
+
+const stopTimer = () => {
+  if (timer !== null) {
+    clearInterval(timer)
+    timer = null
+  }
+}
+
+const animateTo = (target: number) => {
+  stopTimer()
+  const clampedTarget = clampRate(target)
+  if (!props.speed || props.speed <= 0) {
+    innerRate.value = clampedTarget
+    emit('update:currentRate', clampedTarget)
+    return
+  }
+  const step = Math.max(0.5, (props.speed / 1000) * 16)
+  timer = setInterval(() => {
+    const diff = clampedTarget - innerRate.value
+    if (Math.abs(diff) <= step) {
+      innerRate.value = clampedTarget
+      emit('update:currentRate', clampedTarget)
+      stopTimer()
+    } else {
+      innerRate.value = clampRate(innerRate.value + (diff > 0 ? step : -step))
+      emit('update:currentRate', Math.round(innerRate.value * 100) / 100)
+    }
+  }, 16)
+}
+
+watch(
+  () => props.currentRate,
+  (val) => {
+    if (isDef(val) && Math.abs(val - innerRate.value) > 0.01) {
+      innerRate.value = clampRate(val)
+    }
+  }
+)
+
+watch(
+  () => props.rate,
+  (val) => {
+    animateTo(val)
+  },
+  { immediate: true }
+)
+
+onBeforeUnmount(() => {
+  stopTimer()
+})
+
+const sizePx = computed(() => Math.max(20, Math.round(parseSizePx(props.size) / 2) * 2))
+const halfPx = computed(() => sizePx.value / 2)
+
+const strokePx = computed(() => {
+  const raw = Number(props.strokeWidth)
+  const valid = Number.isNaN(raw) || raw <= 0 ? 40 : raw
+  const scaled = (valid / 1000) * sizePx.value
+  return Math.max(2, Math.min(halfPx.value, Math.round(scaled * 10) / 10))
+})
+
+const progress = computed(() => clampRate(innerRate.value))
+
+const rightDeg = computed(() => -135 + Math.min(progress.value, 50) * 3.6)
+const leftDeg = computed(() => -135 + Math.max(0, progress.value - 50) * 3.6)
+
+const rootStyle = computed(() =>
+  mergeStyle(
+    {
+      width: `${sizePx.value}px`,
+      height: `${sizePx.value}px`
+    },
+    props.customStyle
+  )
+)
+
+const layerStyle = computed(() =>
+  mergeStyle({
+    width: `${sizePx.value}px`,
+    height: `${sizePx.value}px`,
+    borderWidth: `${strokePx.value}px`,
+    borderColor: props.layerColor,
+    backgroundColor: props.fill === 'none' || !props.fill ? 'transparent' : props.fill
+  })
+)
+
+const ringsContainerStyle = computed(() =>
+  mergeStyle({
+    width: `${sizePx.value}px`,
+    height: `${sizePx.value}px`,
+    transform: props.clockwise ? 'none' : 'scaleX(-1)'
+  })
+)
+
+const halfStyle = computed(() =>
+  mergeStyle({
+    width: `${halfPx.value}px`,
+    height: `${sizePx.value}px`
+  })
+)
+
+const rightRingStyle = computed(() =>
+  mergeStyle({
+    width: `${sizePx.value}px`,
+    height: `${sizePx.value}px`,
+    borderWidth: `${strokePx.value}px`,
+    borderTopColor: props.color,
+    borderRightColor: props.color,
+    borderBottomColor: 'transparent',
+    borderLeftColor: 'transparent',
+    transform: `rotate(${rightDeg.value}deg)`,
+    opacity: progress.value <= 0 ? 0 : 1
+  })
+)
+
+const leftRingStyle = computed(() =>
+  mergeStyle({
+    width: `${sizePx.value}px`,
+    height: `${sizePx.value}px`,
+    borderWidth: `${strokePx.value}px`,
+    borderBottomColor: props.color,
+    borderLeftColor: props.color,
+    borderTopColor: 'transparent',
+    borderRightColor: 'transparent',
+    transform: `rotate(${leftDeg.value}deg)`,
+    opacity: progress.value <= 50 ? 0 : 1
+  })
+)
+</script>
+
+<style lang="scss">
+.nv-circle {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+}
+
+.nv-circle__layer {
+  position: absolute;
+  top: 0;
+  left: 0;
+  border-style: solid;
+  border-radius: 999px;
+  box-sizing: border-box;
+}
+
+.nv-circle__rings {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: flex;
+  flex-direction: row;
+  overflow: visible;
+}
+
+.nv-circle__half {
+  position: absolute;
+  top: 0;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+.nv-circle__half--right {
+  right: 0;
+}
+
+.nv-circle__half--left {
+  left: 0;
+}
+
+.nv-circle__ring {
+  position: absolute;
+  top: 0;
+  border-style: solid;
+  border-radius: 999px;
+  box-sizing: border-box;
+}
+
+.nv-circle__ring--right {
+  right: 0;
+}
+
+.nv-circle__ring--left {
+  left: 0;
+}
+
+.nv-circle__text-wrap {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 0 8px;
+}
+
+.nv-circle__text {
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 500;
+  color: var(--nv-text-color, #323233);
+  text-align: center;
+}
+</style>

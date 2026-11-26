@@ -1,0 +1,311 @@
+<template>
+  <view class="nv-submit-bar-wrap">
+    <view
+      v-if="placeholder && fixed"
+      class="nv-submit-bar__placeholder"
+      :class="[
+        hasTip ? 'nv-submit-bar__placeholder--with-tip' : '',
+        safeAreaInsetBottom ? 'nv-submit-bar__placeholder--safe' : ''
+      ]"
+    />
+
+    <view
+      class="nv-submit-bar"
+      :class="[
+        fixed ? 'nv-submit-bar--fixed' : '',
+        safeAreaInsetBottom ? 'nv-submit-bar--safe' : '',
+        customClass
+      ]"
+      :style="rootStyle"
+    >
+      <slot name="top" />
+
+      <view v-if="hasTip" class="nv-submit-bar__tip">
+        <view v-if="tipIcon !== ''" class="nv-submit-bar__tip-icon">
+          <nv-icon :name="tipIcon" :size="14" color="#f56723" />
+        </view>
+        <view class="nv-submit-bar__tip-content">
+          <slot name="tip">
+            <text class="nv-submit-bar__tip-text">{{ tip }}</text>
+          </slot>
+        </view>
+      </view>
+
+      <view class="nv-submit-bar__bar">
+        <view v-if="$slots.default" class="nv-submit-bar__left">
+          <slot />
+        </view>
+
+        <view
+          v-if="hasPrice"
+          class="nv-submit-bar__text"
+          :class="[textAlign === 'left' ? 'nv-submit-bar__text--left' : 'nv-submit-bar__text--right']"
+        >
+          <text class="nv-submit-bar__label">{{ label }}</text>
+          <text class="nv-submit-bar__currency">{{ currency }}</text>
+          <text class="nv-submit-bar__integer">{{ priceParts.integer }}</text>
+          <text v-if="priceParts.decimal !== ''" class="nv-submit-bar__decimal">.{{ priceParts.decimal }}</text>
+          <text v-if="suffixLabel !== ''" class="nv-submit-bar__suffix">{{ suffixLabel }}</text>
+        </view>
+
+        <view class="nv-submit-bar__button-wrap">
+          <slot name="button">
+            <nv-button
+              :type="buttonType"
+              :color="buttonColor"
+              :disabled="disabled"
+              :loading="loading"
+              :text="buttonText"
+              round
+              custom-class="nv-submit-bar__button"
+              @click="onSubmit"
+            />
+          </slot>
+        </view>
+      </view>
+    </view>
+  </view>
+</template>
+
+<script setup lang="ts">
+import { computed, useSlots } from 'vue'
+import { mergeStyle, type StyleInput } from '../../common/utils/style'
+
+export type NvSubmitBarButtonType = 'default' | 'primary' | 'success' | 'warning' | 'danger'
+
+defineOptions({
+  name: 'NvSubmitBar',
+  externalClasses: ['custom-class']
+})
+
+const props = withDefaults(
+  defineProps<{
+    price?: number
+    decimalLength?: number
+    label?: string
+    suffixLabel?: string
+    textAlign?: 'right' | 'left'
+    buttonText?: string
+    buttonType?: NvSubmitBarButtonType
+    buttonColor?: string
+    tip?: string
+    tipIcon?: string
+    disabled?: boolean
+    loading?: boolean
+    currency?: string
+    safeAreaInsetBottom?: boolean
+    placeholder?: boolean
+    fixed?: boolean
+    customClass?: string
+    customStyle?: StyleInput
+  }>(),
+  {
+    price: undefined,
+    decimalLength: 2,
+    label: '合计：',
+    suffixLabel: '',
+    textAlign: 'right',
+    buttonText: '提交订单',
+    buttonType: 'danger',
+    buttonColor: '',
+    tip: '',
+    tipIcon: '',
+    disabled: false,
+    loading: false,
+    currency: '¥',
+    safeAreaInsetBottom: true,
+    placeholder: false,
+    fixed: true,
+    customClass: '',
+    customStyle: ''
+  }
+)
+
+const emit = defineEmits<{
+  (e: 'submit', event: unknown): void
+}>()
+
+const slots = useSlots()
+
+const hasPrice = computed(() => typeof props.price === 'number' && !Number.isNaN(props.price))
+const hasTip = computed(() => props.tip !== '' || Boolean(slots.tip))
+
+const priceParts = computed(() => {
+  if (!hasPrice.value || props.price === undefined) {
+    return { integer: '', decimal: '' }
+  }
+  const decimals = Math.max(0, Math.floor(props.decimalLength))
+  const formatted = (props.price / 100).toFixed(decimals)
+  const parts = formatted.split('.')
+  return {
+    integer: parts[0] ?? '0',
+    decimal: parts[1] ?? ''
+  }
+})
+
+const rootStyle = computed(() => mergeStyle(props.customStyle))
+
+const onSubmit = (event: unknown) => {
+  if (props.disabled || props.loading) return
+  emit('submit', event)
+}
+</script>
+
+<style lang="scss">
+.nv-submit-bar-wrap {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+}
+
+.nv-submit-bar__placeholder {
+  width: 100%;
+  height: 50px;
+}
+
+.nv-submit-bar__placeholder--with-tip {
+  height: 84px;
+}
+
+.nv-submit-bar__placeholder--safe {
+  padding-bottom: var(--uni-safe-area-inset-bottom, 0px);
+}
+
+.nv-submit-bar {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  background-color: var(--nv-background-2, #ffffff);
+  border-top-width: 0.5px;
+  border-top-style: solid;
+  border-top-color: var(--nv-border-color, #ebedf0);
+  box-sizing: border-box;
+}
+
+.nv-submit-bar--fixed {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 100;
+}
+
+.nv-submit-bar--safe {
+  padding-bottom: var(--uni-safe-area-inset-bottom, 0px);
+}
+
+.nv-submit-bar__tip {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  width: 100%;
+  padding: 8px 12px;
+  background-color: #fff7cc;
+  box-sizing: border-box;
+}
+
+.nv-submit-bar__tip-icon {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  margin-right: 4px;
+  flex-shrink: 0;
+}
+
+.nv-submit-bar__tip-content {
+  flex: 1;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+.nv-submit-bar__tip-text {
+  font-size: 12px;
+  line-height: 18px;
+  color: #f56723;
+}
+
+.nv-submit-bar__bar {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: flex-end;
+  width: 100%;
+  height: 50px;
+  padding: 0 16px;
+  box-sizing: border-box;
+}
+
+.nv-submit-bar__left {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  flex-shrink: 0;
+  margin-right: 8px;
+}
+
+.nv-submit-bar__text {
+  flex: 1;
+  display: flex;
+  flex-direction: row;
+  align-items: flex-end;
+  min-width: 0;
+  padding-right: 12px;
+}
+
+.nv-submit-bar__text--right {
+  justify-content: flex-end;
+}
+
+.nv-submit-bar__text--left {
+  justify-content: flex-start;
+}
+
+.nv-submit-bar__label {
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--nv-text-color, #323233);
+}
+
+.nv-submit-bar__currency {
+  font-size: 12px;
+  line-height: 18px;
+  font-weight: 600;
+  color: var(--nv-danger-color, #ee0a24);
+}
+
+.nv-submit-bar__integer {
+  font-size: 20px;
+  line-height: 24px;
+  font-weight: 600;
+  color: var(--nv-danger-color, #ee0a24);
+}
+
+.nv-submit-bar__decimal {
+  font-size: 12px;
+  line-height: 18px;
+  font-weight: 600;
+  color: var(--nv-danger-color, #ee0a24);
+}
+
+.nv-submit-bar__suffix {
+  margin-left: 4px;
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--nv-text-color-2, #969799);
+}
+
+.nv-submit-bar__button-wrap {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+.nv-submit-bar__button {
+  width: 110px;
+  height: 40px;
+}
+</style>

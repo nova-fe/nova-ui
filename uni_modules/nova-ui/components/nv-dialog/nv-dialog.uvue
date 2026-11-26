@@ -1,0 +1,281 @@
+<template>
+  <nv-popup
+    :show="show"
+    position="center"
+    :z-index="zIndex"
+    :close-on-click-overlay="closeOnClickOverlay"
+    custom-class="nv-dialog-popup"
+    @update:show="onPopupUpdate"
+  >
+    <view class="nv-dialog" :class="[customClass]" :style="boxStyle">
+      <view v-if="title !== '' || $slots.title" class="nv-dialog__header">
+        <slot name="title">
+          <text class="nv-dialog__title">{{ title }}</text>
+        </slot>
+      </view>
+
+      <view
+        class="nv-dialog__content"
+        :class="[title === '' && !$slots.title ? 'nv-dialog__content--isolated' : '']"
+      >
+        <slot>
+          <text v-if="message !== ''" class="nv-dialog__message">{{ message }}</text>
+        </slot>
+      </view>
+
+      <view v-if="theme === 'round-button'" class="nv-dialog__footer-round">
+        <nv-button
+          v-if="showCancelButton"
+          type="default"
+          round
+          :loading="loadingAction === 'cancel'"
+          :text="cancelButtonText"
+          custom-class="nv-dialog__round-btn"
+          @click="handleAction('cancel')"
+        />
+        <nv-button
+          v-if="showConfirmButton"
+          type="danger"
+          round
+          :loading="loadingAction === 'confirm'"
+          :text="confirmButtonText"
+          custom-class="nv-dialog__round-btn"
+          @click="handleAction('confirm')"
+        />
+      </view>
+
+      <view v-else class="nv-dialog__footer">
+        <view
+          v-if="showCancelButton"
+          class="nv-dialog__btn"
+          hover-class="nv-dialog__btn--active"
+          @click="handleAction('cancel')"
+        >
+          <nv-loading v-if="loadingAction === 'cancel'" :size="16" />
+          <text
+            v-else
+            class="nv-dialog__btn-text nv-dialog__btn-text--cancel"
+            :style="cancelTextStyle"
+          >{{ cancelButtonText }}</text>
+        </view>
+
+        <view
+          v-if="showCancelButton && showConfirmButton"
+          class="nv-dialog__btn-divider"
+        />
+
+        <view
+          v-if="showConfirmButton"
+          class="nv-dialog__btn"
+          hover-class="nv-dialog__btn--active"
+          @click="handleAction('confirm')"
+        >
+          <nv-loading v-if="loadingAction === 'confirm'" :size="16" color="#1989fa" />
+          <text
+            v-else
+            class="nv-dialog__btn-text nv-dialog__btn-text--confirm"
+            :style="confirmTextStyle"
+          >{{ confirmButtonText }}</text>
+        </view>
+      </view>
+    </view>
+  </nv-popup>
+</template>
+
+<script setup lang="ts">
+import { computed, ref } from 'vue'
+import type { NvDialogAction, NvDialogTheme } from '../../common/portal/registry'
+import { mergeStyle, type StyleInput } from '../../common/utils/style'
+
+defineOptions({
+  name: 'NvDialog',
+  externalClasses: ['custom-class']
+})
+
+const props = withDefaults(
+  defineProps<{
+    show?: boolean
+    title?: string
+    message?: string
+    theme?: NvDialogTheme
+    showConfirmButton?: boolean
+    showCancelButton?: boolean
+    confirmButtonText?: string
+    cancelButtonText?: string
+    confirmButtonColor?: string
+    cancelButtonColor?: string
+    closeOnClickOverlay?: boolean
+    zIndex?: number
+    beforeClose?: (action: NvDialogAction) => boolean | Promise<boolean>
+    customClass?: string
+    customStyle?: StyleInput
+  }>(),
+  {
+    show: false,
+    title: '',
+    message: '',
+    theme: 'default',
+    showConfirmButton: true,
+    showCancelButton: false,
+    confirmButtonText: '确认',
+    cancelButtonText: '取消',
+    confirmButtonColor: '',
+    cancelButtonColor: '',
+    closeOnClickOverlay: false,
+    zIndex: 2500,
+    beforeClose: undefined,
+    customClass: '',
+    customStyle: ''
+  }
+)
+
+const emit = defineEmits<{
+  (e: 'update:show', value: boolean): void
+  (e: 'confirm'): void
+  (e: 'cancel'): void
+}>()
+
+const loadingAction = ref<NvDialogAction | ''>('')
+
+const boxStyle = computed(() => mergeStyle(props.customStyle))
+
+const confirmTextStyle = computed(() =>
+  mergeStyle({ color: props.confirmButtonColor || undefined })
+)
+
+const cancelTextStyle = computed(() =>
+  mergeStyle({ color: props.cancelButtonColor || undefined })
+)
+
+const onPopupUpdate = (val: boolean) => {
+  if (!val) {
+    emit('cancel')
+  }
+  emit('update:show', val)
+}
+
+const handleAction = async (action: NvDialogAction) => {
+  if (loadingAction.value !== '') return
+  if (props.beforeClose) {
+    loadingAction.value = action
+    try {
+      const shouldClose = await props.beforeClose(action)
+      loadingAction.value = ''
+      if (!shouldClose) return
+    } catch {
+      loadingAction.value = ''
+      return
+    }
+  }
+  if (action === 'confirm') {
+    emit('confirm')
+  } else {
+    emit('cancel')
+  }
+  emit('update:show', false)
+}
+</script>
+
+<style lang="scss">
+.nv-dialog-popup {
+  border-radius: 16px;
+}
+
+.nv-dialog {
+  width: 310px;
+  display: flex;
+  flex-direction: column;
+  background-color: var(--nv-dialog-background, #ffffff);
+  border-radius: 16px;
+  overflow: hidden;
+}
+
+.nv-dialog__header {
+  padding: 24px 24px 0 24px;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+}
+
+.nv-dialog__title {
+  font-size: 16px;
+  line-height: 24px;
+  font-weight: 600;
+  color: var(--nv-text-color, #323233);
+  text-align: center;
+}
+
+.nv-dialog__content {
+  padding: 12px 24px 24px 24px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+
+.nv-dialog__content--isolated {
+  padding: 24px;
+}
+
+.nv-dialog__message {
+  font-size: 14px;
+  line-height: 22px;
+  color: var(--nv-text-color-2, #646566);
+  text-align: center;
+}
+
+.nv-dialog__footer {
+  display: flex;
+  flex-direction: row;
+  align-items: stretch;
+  height: 48px;
+  border-top-width: 0.5px;
+  border-top-style: solid;
+  border-top-color: var(--nv-border-color, #ebedf0);
+}
+
+.nv-dialog__btn {
+  flex: 1;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+}
+
+.nv-dialog__btn--active {
+  background-color: var(--nv-active-color, #f2f3f5);
+}
+
+.nv-dialog__btn-divider {
+  width: 0.5px;
+  background-color: var(--nv-border-color, #ebedf0);
+}
+
+.nv-dialog__btn-text {
+  font-size: 16px;
+  line-height: 22px;
+}
+
+.nv-dialog__btn-text--cancel {
+  color: var(--nv-text-color, #323233);
+}
+
+.nv-dialog__btn-text--confirm {
+  color: var(--nv-primary-color, #1989fa);
+  font-weight: 500;
+}
+
+.nv-dialog__footer-round {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  padding: 0 20px 20px 20px;
+}
+
+.nv-dialog__round-btn {
+  flex: 1;
+  margin: 0 6px;
+}
+</style>

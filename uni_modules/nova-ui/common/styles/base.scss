@@ -1,0 +1,50 @@
+/* Nova UI 内置样式（对应 Vant 4 Style，全端 UCSS 严格合规：仅单类选择器、无伪元素） */
+
+.nv-ellipsis {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.nv-hairline--top {
+  border-top-width: 0.5px;
+  border-top-style: solid;
+  border-top-color: var(--nv-border-color, #ebedf0);
+}
+
+.nv-hairline--bottom {
+  border-bottom-width: 0.5px;
+  border-bottom-style: solid;
+  border-bottom-color: var(--nv-border-color, #ebedf0);
+}
+
+.nv-hairline--left {
+  border-left-width: 0.5px;
+  border-left-style: solid;
+  border-left-color: var(--nv-border-color, #ebedf0);
+}
+
+.nv-hairline--right {
+  border-right-width: 0.5px;
+  border-right-style: solid;
+  border-right-color: var(--nv-border-color, #ebedf0);
+}
+
+.nv-hairline--surround {
+  border-width: 0.5px;
+  border-style: solid;
+  border-color: var(--nv-border-color, #ebedf0);
+}
+
+.nv-safe-area-top {
+  padding-top: var(--uni-safe-area-inset-top, 0px);
+}
+
+.nv-safe-area-bottom {
+  padding-bottom: var(--uni-safe-area-inset-bottom, 0px);
+}
+
+.nv-clearfix {
+  display: flex;
+  flex-direction: row;
+}

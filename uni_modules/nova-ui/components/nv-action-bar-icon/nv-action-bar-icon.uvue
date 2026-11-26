@@ -1,0 +1,107 @@
+<template>
+  <view
+    class="nv-action-bar-icon"
+    :class="[customClass]"
+    :style="rootStyle"
+    hover-class="nv-action-bar-icon--active"
+    :hover-stay-time="80"
+    @click="onClick"
+  >
+    <view class="nv-action-bar-icon__icon">
+      <slot name="icon">
+        <nv-icon
+          v-if="icon"
+          :name="icon"
+          :size="18"
+          :color="color || '#323233'"
+          :dot="dot"
+          :badge="badge"
+        />
+      </slot>
+    </view>
+    <text v-if="text !== ''" class="nv-action-bar-icon__text" :max-lines="1">{{ text }}</text>
+    <text v-else-if="$slots.default" class="nv-action-bar-icon__text" :max-lines="1">
+      <slot />
+    </text>
+  </view>
+</template>
+
+<script setup lang="ts">
+import { computed } from 'vue'
+import { useParent } from '../../common/composables/useRelation'
+import { mergeStyle, type Numeric, type StyleInput } from '../../common/utils/style'
+import { ACTION_BAR_KEY } from '../nv-action-bar/context'
+
+defineOptions({
+  name: 'NvActionBarIcon',
+  externalClasses: ['custom-class']
+})
+
+const props = withDefaults(
+  defineProps<{
+    text?: string
+    icon?: string
+    color?: string
+    dot?: boolean
+    badge?: Numeric
+    customClass?: string
+    customStyle?: StyleInput
+  }>(),
+  {
+    text: '',
+    icon: '',
+    color: '',
+    dot: false,
+    badge: undefined,
+    customClass: '',
+    customStyle: ''
+  }
+)
+
+const emit = defineEmits<{
+  (e: 'click', event: unknown): void
+}>()
+
+useParent(ACTION_BAR_KEY, { kind: 'icon' })
+
+const rootStyle = computed(() => mergeStyle(props.customStyle))
+
+const onClick = (event: unknown) => {
+  emit('click', event)
+}
+</script>
+
+<style lang="scss">
+.nv-action-bar-icon {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-width: 48px;
+  height: 50px;
+  padding: 0 4px;
+  box-sizing: border-box;
+  background-color: var(--nv-background-2, #ffffff);
+  flex-shrink: 0;
+}
+
+.nv-action-bar-icon--active {
+  background-color: var(--nv-active-color, #f2f3f5);
+}
+
+.nv-action-bar-icon__icon {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 4px;
+  overflow: visible;
+}
+
+.nv-action-bar-icon__text {
+  font-size: 10px;
+  line-height: 14px;
+  color: var(--nv-text-color, #323233);
+  text-align: center;
+}
+</style>

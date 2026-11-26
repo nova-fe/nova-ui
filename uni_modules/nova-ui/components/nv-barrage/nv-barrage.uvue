@@ -1,0 +1,309 @@
+<template>
+  <view class="nv-barrage" :class="[customClass]" :style="rootStyle">
+    <slot />
+    <view class="nv-barrage__stage">
+      <view
+        v-for="track in activeTracks"
+        :key="track.uid"
+        class="nv-barrage__item"
+        :style="getTrackStyle(track)"
+      >
+        <text
+          class="nv-barrage__text"
+          :style="getTextStyle(track)"
+          :max-lines="1"
+        >{{ track.text }}</text>
+      </view>
+    </view>
+  </view>
+</template>
+
+<script setup lang="ts">
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { mergeStyle, type Numeric, type StyleInput } from '../../common/utils/style'
+
+export interface NvBarrageItem {
+  id: Numeric
+  text: Numeric
+  color?: string
+}
+
+interface ActiveTrack {
+  uid: number
+  id: Numeric
+  text: string
+  color: string
+  row: number
+  x: number
+  width: number
+  speed: number
+}
+
+defineOptions({
+  name: 'NvBarrage',
+  externalClasses: ['custom-class']
+})
+
+const props = withDefaults(
+  defineProps<{
+    modelValue?: NvBarrageItem[]
+    autoPlay?: boolean
+    rows?: number
+    top?: number
+    duration?: number
+    delay?: number
+    customClass?: string
+    customStyle?: StyleInput
+  }>(),
+  {
+    modelValue: () => [],
+    autoPlay: true,
+    rows: 4,
+    top: 10,
+    duration: 4000,
+    delay: 300,
+    customClass: '',
+    customStyle: ''
+  }
+)
+
+const ROW_HEIGHT = 32
+const TICK_MS = 32
+const MIN_LANE_GAP = 42
+
+const isPlaying = ref(false)
+const containerWidth = ref(375)
+const activeTracks = ref<ActiveTrack[]>([])
+
+let uidSeed = 0
+let nextRow = 0
+let cycleCursor = 0
+let knownIds = new Set<string>()
+let priorityQueue: NvBarrageItem[] = []
+let tickTimer: ReturnType<typeof setInterval> | null = null
+let spawnTimer: ReturnType<typeof setInterval> | null = null
+
+const rootStyle = computed(() => mergeStyle(props.customStyle))
+
+const resolveContainerWidth = () => {
+  try {
+    const info = uni.getWindowInfo()
+    if (info && info.windowWidth > 0) {
+      containerWidth.value = info.windowWidth
+    }
+  } catch {
+    containerWidth.value = 375
+  }
+}
+
+const estimateTextWidth = (text: string): number => {
+  let w = 24
+  for (let i = 0; i < text.length; i++) {
+    w += text.charCodeAt(i) > 255 ? 15 : 9
+  }
+  return Math.max(56, w)
+}
+
+const findAvailableRow = (safeRows: number): number => {
+  const tracks = activeTracks.value
+  for (let attempt = 0; attempt < safeRows; attempt++) {
+    const candidate = (nextRow + attempt) % safeRows
+    let rightmostEdge = -Infinity
+    for (let i = 0; i < tracks.length; i++) {
+      if (tracks[i].row === candidate) {
+        const edge = tracks[i].x + tracks[i].width
+        if (edge > rightmostEdge) {
+          rightmostEdge = edge
+        }
+      }
+    }
+    if (rightmostEdge <= containerWidth.value - MIN_LANE_GAP) {
+      nextRow = (candidate + 1) % safeRows
+      return candidate
+    }
+  }
+  return -1
+}
+
+const spawnItem = (item: NvBarrageItem): boolean => {
+  const safeRows = Math.max(1, props.rows)
+  const row = findAvailableRow(safeRows)
+  if (row === -1) {
+    return false
+  }
+
+  const textStr = String(item.text ?? '')
+  const width = estimateTextWidth(textStr)
+  const totalDistance = containerWidth.value + width + 24
+  const safeDuration = Math.max(500, props.duration)
+  const speed = totalDistance / (safeDuration / 1000)
+
+  activeTracks.value.push({
+    uid: ++uidSeed,
+    id: item.id,
+    text: textStr,
+    color: item.color || '',
+    row,
+    x: containerWidth.value + 12,
+    width,
+    speed
+  })
+  return true
+}
+
+const spawnNext = () => {
+  if (!isPlaying.value) return
+  if (priorityQueue.length > 0) {
+    const item = priorityQueue[0]
+    if (item && spawnItem(item)) {
+      priorityQueue.shift()
+    }
+    return
+  }
+  const list = props.modelValue
+  if (!list || list.length === 0) return
+  const item = list[cycleCursor % list.length]
+  if (item && spawnItem(item)) {
+    cycleCursor = (cycleCursor + 1) % list.length
+  }
+}
+
+const tick = () => {
+  if (!isPlaying.value || activeTracks.value.length === 0) return
+  const dt = TICK_MS / 1000
+  const remaining: ActiveTrack[] = []
+  for (let i = 0; i < activeTracks.value.length; i++) {
+    const track = activeTracks.value[i]
+    const nextX = track.x - track.speed * dt
+    if (nextX + track.width > -24) {
+      track.x = nextX
+      remaining.push(track)
+    }
+  }
+  activeTracks.value = remaining
+}
+
+const clearTimers = () => {
+  if (tickTimer) {
+    clearInterval(tickTimer)
+    tickTimer = null
+  }
+  if (spawnTimer) {
+    clearInterval(spawnTimer)
+    spawnTimer = null
+  }
+}
+
+const play = () => {
+  if (isPlaying.value) return
+  isPlaying.value = true
+  clearTimers()
+  spawnNext()
+  tickTimer = setInterval(tick, TICK_MS)
+  spawnTimer = setInterval(spawnNext, Math.max(100, props.delay))
+}
+
+const pause = () => {
+  isPlaying.value = false
+  clearTimers()
+}
+
+const getTrackStyle = (track: ActiveTrack) =>
+  mergeStyle({
+    top: `${props.top + track.row * ROW_HEIGHT}px`,
+    transform: `translate3d(${Math.round(track.x)}px, 0, 0)`
+  })
+
+const getTextStyle = (track: ActiveTrack) =>
+  mergeStyle({
+    color: track.color || undefined
+  })
+
+watch(
+  () => props.modelValue,
+  (list) => {
+    const items = list ?? []
+    const currentSet = new Set<string>()
+    for (let i = 0; i < items.length; i++) {
+      const key = String(items[i].id)
+      currentSet.add(key)
+      if (knownIds.size > 0 && !knownIds.has(key)) {
+        priorityQueue.push(items[i])
+      }
+    }
+    knownIds = currentSet
+    if (items.length === 0) {
+      cycleCursor = 0
+      priorityQueue = []
+    }
+  },
+  { deep: true, immediate: true }
+)
+
+watch(
+  () => props.delay,
+  () => {
+    if (isPlaying.value) {
+      if (spawnTimer) clearInterval(spawnTimer)
+      spawnTimer = setInterval(spawnNext, Math.max(100, props.delay))
+    }
+  }
+)
+
+onMounted(() => {
+  resolveContainerWidth()
+  if (props.autoPlay) {
+    play()
+  }
+})
+
+onBeforeUnmount(() => {
+  clearTimers()
+})
+
+defineExpose({
+  play,
+  pause
+})
+</script>
+
+<style lang="scss">
+.nv-barrage {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  overflow: hidden;
+}
+
+.nv-barrage__stage {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 2;
+}
+
+.nv-barrage__item {
+  position: absolute;
+  left: 0;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  padding: 2px 10px;
+  border-radius: 999px;
+  background-color: rgba(0, 0, 0, 0.35);
+}
+
+.nv-barrage__text {
+  font-size: 14px;
+  line-height: 20px;
+  color: #ffffff;
+  white-space: nowrap;
+}
+</style>

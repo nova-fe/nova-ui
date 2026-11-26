@@ -1,0 +1,219 @@
+<template>
+  <view class="nv-empty" :class="[customClass]" :style="rootStyle">
+    <view class="nv-empty__image-wrap" :style="imageBoxStyle">
+      <slot name="image">
+        <image
+          v-if="isCustomImage"
+          class="nv-empty__image"
+          :src="image"
+          :style="imageBoxStyle"
+          mode="aspectFit"
+        />
+        <view v-else class="nv-empty__preset" :style="presetStyle">
+          <view class="nv-empty__preset-ring" :style="presetRingStyle">
+            <nv-icon :name="presetIcon" :size="presetIconSize" :color="presetIconColor" />
+          </view>
+          <view class="nv-empty__preset-bar" :style="presetBarStyle" />
+          <view class="nv-empty__preset-bar-short" :style="presetBarShortStyle" />
+        </view>
+      </slot>
+    </view>
+
+    <view v-if="description || $slots.description" class="nv-empty__description">
+      <slot name="description">
+        <text class="nv-empty__description-text">{{ description }}</text>
+      </slot>
+    </view>
+
+    <view v-if="$slots.default" class="nv-empty__bottom">
+      <slot />
+    </view>
+  </view>
+</template>
+
+<script setup lang="ts">
+import { computed } from 'vue'
+import { addUnit, mergeStyle, type Numeric, type StyleInput } from '../../common/utils/style'
+
+defineOptions({
+  name: 'NvEmpty',
+  externalClasses: ['custom-class']
+})
+
+const props = withDefaults(
+  defineProps<{
+    image?: 'default' | 'error' | 'network' | 'search' | string
+    imageSize?: Numeric | [Numeric, Numeric]
+    description?: string
+    customClass?: string
+    customStyle?: StyleInput
+  }>(),
+  {
+    image: 'default',
+    imageSize: 120,
+    description: '',
+    customClass: '',
+    customStyle: ''
+  }
+)
+
+const PRESET_IMAGES = ['default', 'error', 'network', 'search']
+
+const isCustomImage = computed(
+  () => Boolean(props.image) && !PRESET_IMAGES.includes(props.image)
+)
+
+const sizeNums = computed<[number, number]>(() => {
+  if (Array.isArray(props.imageSize)) {
+    const w = parseFloat(String(props.imageSize[0])) || 120
+    const h = parseFloat(String(props.imageSize[1])) || w
+    return [w, h]
+  }
+  const s = parseFloat(String(props.imageSize)) || 120
+  return [s, s]
+})
+
+const imageBoxStyle = computed(() => {
+  if (Array.isArray(props.imageSize)) {
+    return mergeStyle({
+      width: addUnit(props.imageSize[0]) || '120px',
+      height: addUnit(props.imageSize[1]) || '120px'
+    })
+  }
+  const dim = addUnit(props.imageSize) || '120px'
+  return mergeStyle({
+    width: dim,
+    height: dim
+  })
+})
+
+const presetIcon = computed(() => {
+  if (props.image === 'error') return 'warning-o'
+  if (props.image === 'network') return 'info-o'
+  if (props.image === 'search') return 'search'
+  return 'description-o'
+})
+
+const presetIconColor = computed(() => {
+  if (props.image === 'error') return '#ee0a24'
+  if (props.image === 'network') return '#ff976a'
+  if (props.image === 'search') return '#1989fa'
+  return '#969799'
+})
+
+const presetIconSize = computed(() => Math.max(24, Math.round(sizeNums.value[0] * 0.3)))
+
+const presetStyle = computed(() =>
+  mergeStyle({
+    width: `${sizeNums.value[0]}px`,
+    height: `${sizeNums.value[1]}px`
+  })
+)
+
+const presetRingStyle = computed(() => {
+  const ring = Math.max(44, Math.round(sizeNums.value[0] * 0.52))
+  return mergeStyle({
+    width: `${ring}px`,
+    height: `${ring}px`
+  })
+})
+
+const presetBarStyle = computed(() =>
+  mergeStyle({
+    width: `${Math.round(sizeNums.value[0] * 0.56)}px`
+  })
+)
+
+const presetBarShortStyle = computed(() =>
+  mergeStyle({
+    width: `${Math.round(sizeNums.value[0] * 0.34)}px`
+  })
+)
+
+const rootStyle = computed(() => mergeStyle(props.customStyle))
+</script>
+
+<style lang="scss">
+.nv-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  padding: 32px 0;
+  width: 100%;
+}
+
+.nv-empty__image-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+
+.nv-empty__image {
+  display: flex;
+}
+
+.nv-empty__preset {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  border-radius: 16px;
+  background-color: var(--nv-gray-1, #f7f8fa);
+  border-width: 1px;
+  border-style: solid;
+  border-color: var(--nv-gray-3, #ebedf0);
+  box-sizing: border-box;
+}
+
+.nv-empty__preset-ring {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  background-color: var(--nv-background-2, #ffffff);
+  border-width: 1px;
+  border-style: solid;
+  border-color: var(--nv-gray-3, #ebedf0);
+  margin-bottom: 10px;
+}
+
+.nv-empty__preset-bar {
+  height: 6px;
+  border-radius: 999px;
+  background-color: var(--nv-gray-3, #ebedf0);
+  margin-bottom: 6px;
+}
+
+.nv-empty__preset-bar-short {
+  height: 6px;
+  border-radius: 999px;
+  background-color: var(--nv-gray-2, #f2f3f5);
+}
+
+.nv-empty__description {
+  margin-top: 16px;
+  padding: 0 40px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.nv-empty__description-text {
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--nv-text-color-2, #969799);
+  text-align: center;
+}
+
+.nv-empty__bottom {
+  margin-top: 24px;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+}
+</style>

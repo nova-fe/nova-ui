@@ -1,0 +1,338 @@
+<template>
+  <view
+    :id="swipeId"
+    class="nv-swipe"
+    :class="[customClass]"
+    :style="rootStyle"
+    @touchstart="onTouchStart"
+    @touchmove="onTouchMove"
+    @touchend="onTouchEnd"
+    @touchcancel="onTouchEnd"
+  >
+    <view
+      class="nv-swipe__track"
+      :class="[vertical ? 'nv-swipe__track--vertical' : 'nv-swipe__track--horizontal']"
+      :style="trackStyle"
+    >
+      <slot />
+    </view>
+
+    <slot name="indicator" :active="activeIndex" :total="total">
+      <view
+        v-if="showIndicators && total > 1"
+        class="nv-swipe__indicators"
+        :class="[vertical ? 'nv-swipe__indicators--vertical' : 'nv-swipe__indicators--horizontal']"
+      >
+        <view
+          v-for="idx in total"
+          :key="idx"
+          class="nv-swipe__indicator"
+          :class="[
+            idx - 1 === activeIndex ? 'nv-swipe__indicator--active' : '',
+            vertical ? 'nv-swipe__indicator--vertical' : 'nv-swipe__indicator--horizontal'
+          ]"
+          :style="getIndicatorStyle(idx - 1)"
+          @click.stop="swipeTo(idx - 1)"
+        />
+      </view>
+    </slot>
+  </view>
+</template>
+
+<script setup lang="ts">
+import { computed, getCurrentInstance, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { useId } from '../../common/composables/useId'
+import { useRect, type NvRect } from '../../common/composables/useRect'
+import { useChildren } from '../../common/composables/useRelation'
+import { useTouch } from '../../common/composables/useTouch'
+import { addUnit, mergeStyle, type Numeric, type StyleInput } from '../../common/utils/style'
+import { SWIPE_KEY } from './context'
+
+defineOptions({
+  name: 'NvSwipe',
+  externalClasses: ['custom-class']
+})
+
+const props = withDefaults(
+  defineProps<{
+    autoplay?: number
+    duration?: number
+    initialSwipe?: number
+    loop?: boolean
+    showIndicators?: boolean
+    indicatorColor?: string
+    vertical?: boolean
+    height?: Numeric
+    touchable?: boolean
+    customClass?: string
+    customStyle?: StyleInput
+  }>(),
+  {
+    autoplay: 0,
+    duration: 500,
+    initialSwipe: 0,
+    loop: true,
+    showIndicators: true,
+    indicatorColor: '#1989fa',
+    vertical: false,
+    height: 180,
+    touchable: true,
+    customClass: '',
+    customStyle: ''
+  }
+)
+
+const emit = defineEmits<{
+  (e: 'change', index: number): void
+}>()
+
+const instance = getCurrentInstance()
+const swipeId = useId('nv-swipe')
+const touch = useTouch()
+
+const activeIndex = ref<number>(Math.max(0, props.initialSwipe))
+const dragging = ref(false)
+const dragOffset = ref(0)
+const sizePx = ref(343)
+
+const resolvedHeight = computed(() => addUnit(props.height) || '180px')
+const heightNumber = computed(() => {
+  const n = parseFloat(String(props.height))
+  return Number.isNaN(n) || n <= 0 ? 180 : n
+})
+
+const { children } = useChildren(SWIPE_KEY, props, {
+  itemWidth: sizePx,
+  itemHeight: heightNumber
+})
+
+let autoplayTimer: ReturnType<typeof setInterval> | null = null
+
+const total = computed(() => children.length)
+
+const measureSize = async () => {
+  const rect = (await useRect(`#${swipeId}`, false, instance?.proxy)) as NvRect
+  if (props.vertical) {
+    sizePx.value = rect.height > 0 ? rect.height : heightNumber.value
+  } else if (rect.width > 0) {
+    sizePx.value = rect.width
+  }
+}
+
+const rootStyle = computed(() =>
+  mergeStyle(
+    {
+      height: resolvedHeight.value
+    },
+    props.customStyle
+  )
+)
+
+const trackStyle = computed(() => {
+  const step = props.vertical ? heightNumber.value : sizePx.value
+  const count = Math.max(1, total.value)
+  const baseOffset = -activeIndex.value * step
+  const currentOffset = baseOffset + dragOffset.value
+  const transform = props.vertical
+    ? `translate3d(0, ${currentOffset}px, 0)`
+    : `translate3d(${currentOffset}px, 0, 0)`
+
+  return mergeStyle({
+    width: props.vertical ? `${sizePx.value}px` : `${count * sizePx.value}px`,
+    height: props.vertical ? `${count * heightNumber.value}px` : resolvedHeight.value,
+    transform,
+    transitionProperty: dragging.value ? 'none' : 'transform',
+    transitionDuration: dragging.value ? '0ms' : `${props.duration}ms`,
+    transitionTimingFunction: 'ease'
+  })
+})
+
+const getIndicatorStyle = (idx: number) => {
+  if (idx !== activeIndex.value) return ''
+  return mergeStyle({
+    backgroundColor: props.indicatorColor || '#1989fa'
+  })
+}
+
+const stopAutoplay = () => {
+  if (autoplayTimer) {
+    clearInterval(autoplayTimer)
+    autoplayTimer = null
+  }
+}
+
+const startAutoplay = () => {
+  stopAutoplay()
+  if (props.autoplay > 0 && total.value > 1) {
+    autoplayTimer = setInterval(() => {
+      next()
+    }, props.autoplay)
+  }
+}
+
+const swipeTo = (index: number) => {
+  if (total.value <= 0) return
+  const clamped = Math.min(Math.max(0, index), total.value - 1)
+  if (clamped !== activeIndex.value) {
+    activeIndex.value = clamped
+    emit('change', clamped)
+  }
+}
+
+const prev = () => {
+  if (total.value <= 1) return
+  if (activeIndex.value > 0) {
+    swipeTo(activeIndex.value - 1)
+  } else if (props.loop) {
+    swipeTo(total.value - 1)
+  }
+}
+
+const next = () => {
+  if (total.value <= 1) return
+  if (activeIndex.value < total.value - 1) {
+    swipeTo(activeIndex.value + 1)
+  } else if (props.loop) {
+    swipeTo(0)
+  }
+}
+
+const onTouchStart = (event: unknown) => {
+  if (!props.touchable || total.value <= 1) return
+  stopAutoplay()
+  touch.start(event as Parameters<typeof touch.start>[0])
+  dragging.value = true
+  dragOffset.value = 0
+  measureSize()
+}
+
+const onTouchMove = (event: unknown) => {
+  if (!dragging.value || !props.touchable) return
+  touch.move(event as Parameters<typeof touch.move>[0])
+  const delta = props.vertical ? touch.deltaY.value : touch.deltaX.value
+  const isCorrectAxis = props.vertical ? touch.isVertical() : touch.isHorizontal()
+  if (isCorrectAxis || Math.abs(delta) > 4) {
+    dragOffset.value = delta
+  }
+}
+
+const onTouchEnd = () => {
+  if (!dragging.value) return
+  const delta = dragOffset.value
+  const threshold = Math.min(sizePx.value / 4, 60)
+  dragging.value = false
+  dragOffset.value = 0
+
+  if (delta <= -threshold) {
+    next()
+  } else if (delta >= threshold) {
+    prev()
+  }
+  startAutoplay()
+}
+
+watch(
+  () => props.initialSwipe,
+  (val) => {
+    activeIndex.value = Math.max(0, val)
+  }
+)
+
+watch(
+  () => [props.autoplay, total.value],
+  () => {
+    startAutoplay()
+  }
+)
+
+onMounted(() => {
+  measureSize()
+  setTimeout(() => {
+    measureSize()
+  }, 120)
+  startAutoplay()
+})
+
+onBeforeUnmount(() => {
+  stopAutoplay()
+})
+
+defineExpose({
+  prev,
+  next,
+  swipeTo
+})
+</script>
+
+<style lang="scss">
+.nv-swipe {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  overflow: hidden;
+  border-radius: 4px;
+}
+
+.nv-swipe__track {
+  display: flex;
+  width: 100%;
+  height: 100%;
+}
+
+.nv-swipe__track--horizontal {
+  flex-direction: row;
+  flex-wrap: nowrap;
+}
+
+.nv-swipe__track--vertical {
+  flex-direction: column;
+  flex-wrap: nowrap;
+}
+
+.nv-swipe__indicators {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 2;
+}
+
+.nv-swipe__indicators--horizontal {
+  flex-direction: row;
+  bottom: 12px;
+  left: 0;
+  right: 0;
+}
+
+.nv-swipe__indicators--vertical {
+  flex-direction: column;
+  right: 12px;
+  top: 0;
+  bottom: 0;
+}
+
+.nv-swipe__indicator {
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background-color: rgba(255, 255, 255, 0.5);
+  transition-property: background-color, opacity;
+  transition-duration: 0.2s;
+}
+
+.nv-swipe__indicator--horizontal {
+  margin-left: 3px;
+  margin-right: 3px;
+}
+
+.nv-swipe__indicator--vertical {
+  margin-top: 3px;
+  margin-bottom: 3px;
+}
+
+.nv-swipe__indicator--active {
+  background-color: var(--nv-primary-color, #1989fa);
+  opacity: 1;
+}
+</style>

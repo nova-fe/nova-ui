@@ -1,0 +1,117 @@
+<template>
+  <view class="nv-space" :class="rootClasses" :style="rootStyle">
+    <slot />
+  </view>
+</template>
+
+<script setup lang="ts">
+import { computed } from 'vue'
+import { addUnit, mergeStyle, type Numeric, type StyleInput } from '../../common/utils/style'
+
+export type NvSpaceDirection = 'horizontal' | 'vertical'
+export type NvSpaceAlign = 'start' | 'end' | 'center' | 'baseline' | ''
+
+defineOptions({
+  name: 'NvSpace',
+  externalClasses: ['custom-class']
+})
+
+const props = withDefaults(
+  defineProps<{
+    direction?: NvSpaceDirection
+    size?: Numeric | [Numeric, Numeric]
+    align?: NvSpaceAlign
+    wrap?: boolean
+    fill?: boolean
+    customClass?: string
+    customStyle?: StyleInput
+  }>(),
+  {
+    direction: 'horizontal',
+    size: 8,
+    align: '',
+    wrap: false,
+    fill: false,
+    customClass: '',
+    customStyle: ''
+  }
+)
+
+const resolvedAlign = computed(() => {
+  if (props.align) return props.align
+  return props.direction === 'horizontal' ? 'center' : ''
+})
+
+const rootClasses = computed(() => {
+  const list: string[] = [
+    props.direction === 'vertical' ? 'nv-space--vertical' : 'nv-space--horizontal'
+  ]
+  if (resolvedAlign.value) list.push(`nv-space--align-${resolvedAlign.value}`)
+  if (props.wrap) list.push('nv-space--wrap')
+  if (props.fill) list.push('nv-space--fill')
+  if (props.customClass) list.push(props.customClass)
+  return list
+})
+
+const rootStyle = computed(() => {
+  let colGap = ''
+  let rowGap = ''
+  if (Array.isArray(props.size)) {
+    colGap = addUnit(props.size[0]) || '8px'
+    rowGap = addUnit(props.size[1]) || '8px'
+  } else {
+    const gapVal = addUnit(props.size) || '8px'
+    colGap = gapVal
+    rowGap = gapVal
+  }
+  return mergeStyle(
+    {
+      columnGap: colGap,
+      rowGap: rowGap
+    },
+    props.customStyle
+  )
+})
+</script>
+
+<style lang="scss">
+.nv-space {
+  display: flex;
+  box-sizing: border-box;
+  overflow: visible;
+}
+
+.nv-space--horizontal {
+  flex-direction: row;
+  align-self: flex-start;
+}
+
+.nv-space--vertical {
+  flex-direction: column;
+}
+
+.nv-space--wrap {
+  flex-wrap: wrap;
+}
+
+.nv-space--fill {
+  width: 100%;
+  align-self: stretch;
+}
+
+.nv-space--align-start {
+  align-items: flex-start;
+}
+
+.nv-space--align-center {
+  align-items: center;
+}
+
+.nv-space--align-end {
+  align-items: flex-end;
+}
+
+.nv-space--align-baseline {
+  align-items: flex-end;
+}
+</style>

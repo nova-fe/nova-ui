@@ -1,0 +1,408 @@
+<template>
+  <scroll-view class="page-scroll" scroll-y>
+    <nv-config-provider>
+      <view class="page-body">
+        <view v-if="isShow('sticky') || isShow('notice-bar')">
+          <nv-sticky :offset-top="0">
+            <nv-notice-bar left-icon="volume-o" text="Nova UI 展示组件合集：21 类展示组件全端可用，无伪元素无 SVG 依赖。" />
+          </nv-sticky>
+        </view>
+
+        <view v-if="isShow('swipe')" class="sec">
+          <text class="sec-title">Swipe 轮播（支持手势左右滑动与自动播放）</text>
+          <nv-swipe :autoplay="3000" :height="150">
+            <nv-swipe-item>
+              <view class="swipe-slide swipe-slide--1"><text class="swipe-txt">Slide 1</text></view>
+            </nv-swipe-item>
+            <nv-swipe-item>
+              <view class="swipe-slide swipe-slide--2"><text class="swipe-txt">Slide 2</text></view>
+            </nv-swipe-item>
+            <nv-swipe-item>
+              <view class="swipe-slide swipe-slide--3"><text class="swipe-txt">Slide 3</text></view>
+            </nv-swipe-item>
+          </nv-swipe>
+        </view>
+
+        <view v-if="isShow('badge')" class="sec">
+          <text class="sec-title">Badge 徽标</text>
+          <view class="card">
+            <nv-space :size="20" align="center" wrap>
+              <nv-badge :content="5"><view class="badge-box" /></nv-badge>
+              <nv-badge :content="108" :max="99"><view class="badge-box" /></nv-badge>
+              <nv-badge dot><view class="badge-box" /></nv-badge>
+              <nv-badge :content="12"><nv-tag type="primary">徽标标签</nv-tag></nv-badge>
+            </nv-space>
+          </view>
+        </view>
+
+        <view v-if="isShow('tag')" class="sec">
+          <text class="sec-title">Tag 标签</text>
+          <view class="card">
+            <nv-space :size="10" align="center" wrap>
+              <nv-tag type="primary">主要标签</nv-tag>
+              <nv-tag type="success" round>圆角标签</nv-tag>
+              <nv-tag type="warning" plain>朴素标签</nv-tag>
+              <nv-tag type="danger" mark>标记样式</nv-tag>
+              <nv-tag type="primary" size="large">大号标签</nv-tag>
+            </nv-space>
+          </view>
+        </view>
+
+        <view v-if="isShow('circle')" class="sec">
+          <text class="sec-title">Circle 环形进度条</text>
+          <view class="card">
+            <nv-space :size="18" align="center">
+              <nv-circle v-model:current-rate="circleRate" :rate="circleTarget" :size="90" :text="`${circleTarget}%`" />
+              <nv-button size="small" type="primary" @click="circleTarget = Math.min(100, circleTarget + 10)">+10%</nv-button>
+              <nv-button size="small" plain @click="circleTarget = Math.max(0, circleTarget - 10)">-10%</nv-button>
+            </nv-space>
+          </view>
+        </view>
+
+        <view v-if="isShow('progress')" class="sec">
+          <text class="sec-title">Progress 进度条</text>
+          <view class="card">
+            <nv-progress :percentage="68" />
+            <view class="gap-md" />
+            <nv-progress :percentage="45" color="#07c160" :stroke-width="8" />
+          </view>
+        </view>
+
+        <view v-if="isShow('popover')" class="sec">
+          <text class="sec-title">Popover 气泡弹出框</text>
+          <view class="card">
+            <nv-space :size="14">
+              <nv-popover v-model:show="showPopover" :actions="popActions" @select="onPopSelect">
+                <template #reference>
+                  <nv-button size="small" type="primary">亮色气泡</nv-button>
+                </template>
+              </nv-popover>
+              <nv-popover v-model:show="showDarkPopover" theme="dark" :actions="popActions" @select="onPopSelect">
+                <template #reference>
+                  <nv-button size="small" plain>深色气泡</nv-button>
+                </template>
+              </nv-popover>
+            </nv-space>
+          </view>
+        </view>
+
+        <view v-if="isShow('image-preview')" class="sec">
+          <text class="sec-title">ImagePreview 图片预览</text>
+          <view class="card">
+            <nv-button size="small" type="primary" @click="onPreview">点击预览图片</nv-button>
+          </view>
+        </view>
+
+        <view v-if="isShow('count-down')" class="sec">
+          <text class="sec-title">CountDown 倒计时</text>
+          <view class="card">
+            <nv-count-down :time="3600000" format="DD 天 HH 时 mm 分 ss 秒" />
+          </view>
+        </view>
+
+        <view v-if="isShow('rolling-text')" class="sec">
+          <text class="sec-title">RollingText 翻滚文本</text>
+          <view class="card">
+            <nv-space :size="14" align="center">
+              <nv-rolling-text ref="rollingRef" :start-num="0" :target-num="432" :height="32" />
+              <nv-button size="small" plain @click="restartRolling">重新翻滚</nv-button>
+            </nv-space>
+          </view>
+        </view>
+
+        <view v-if="isShow('divider')" class="sec">
+          <text class="sec-title">Divider 分割线</text>
+          <view class="card">
+            <nv-divider text="文字居中" />
+            <nv-divider text="虚线靠左" content-position="left" dashed />
+          </view>
+        </view>
+
+        <view v-if="isShow('highlight')" class="sec">
+          <text class="sec-title">Highlight 高亮文本</text>
+          <view class="card">
+            <nv-highlight keywords="蒸汽模式" source-string="Nova UI 专为 uni-app x 蒸汽模式跨 6 端打造" />
+          </view>
+        </view>
+
+        <view v-if="isShow('text-ellipsis')" class="sec">
+          <text class="sec-title">TextEllipsis 文本省略</text>
+          <view class="card">
+            <nv-text-ellipsis
+              :rows="2"
+              content="这是一段很长的文本用于演示多行文本省略与展开收起切换功能，在 App 蒸汽模式下自动使用原生 max-lines，在 Web 与小程序端使用 line-clamp 实现跨端一致截断。"
+            />
+          </view>
+        </view>
+
+        <view v-if="isShow('collapse')" class="sec">
+          <text class="sec-title">Collapse 折叠面板</text>
+          <nv-collapse v-model="activeNames">
+            <nv-collapse-item title="标题 1" name="1">
+              <text class="col-txt">代码是写出来给人看的，附带能在机器上运行。</text>
+            </nv-collapse-item>
+            <nv-collapse-item title="标题 2" name="2">
+              <text class="col-txt">支持手风琴模式与多选模式。</text>
+            </nv-collapse-item>
+          </nv-collapse>
+        </view>
+
+        <view v-if="isShow('steps')" class="sec">
+          <text class="sec-title">Steps 步骤条</text>
+          <nv-steps :active="1">
+            <nv-step><text class="step-txt">买家下单</text></nv-step>
+            <nv-step><text class="step-txt">商家接单</text></nv-step>
+            <nv-step><text class="step-txt">交易完成</text></nv-step>
+          </nv-steps>
+        </view>
+
+        <view v-if="isShow('skeleton')" class="sec">
+          <text class="sec-title">Skeleton 骨架屏</text>
+          <view class="card">
+            <nv-skeleton title avatar :row="2" />
+            <view class="gap-md" />
+            <nv-space :size="10" align="center">
+              <nv-skeleton-avatar :avatar-size="36" />
+              <nv-skeleton-image :image-size="48" />
+            </nv-space>
+            <view class="gap-sm" />
+            <nv-skeleton-title />
+            <nv-skeleton-paragraph :row="2" />
+          </view>
+        </view>
+
+        <view v-if="isShow('lazyload')" class="sec">
+          <text class="sec-title">Lazyload 懒加载</text>
+          <view class="card">
+            <nv-lazyload src="/static/logo.png" :width="72" :height="72" :radius="8" />
+          </view>
+        </view>
+
+        <view v-if="isShow('watermark')" class="sec">
+          <text class="sec-title">Watermark 水印</text>
+          <view class="wm-box">
+            <nv-watermark content="Nova UI" />
+            <view class="wm-content">
+              <text class="col-txt">局部水印容器示例</text>
+            </view>
+          </view>
+        </view>
+
+        <view v-if="isShow('empty')" class="sec">
+          <text class="sec-title">Empty 空状态</text>
+          <view class="card">
+            <nv-empty description="暂无数据示例" :image-size="88" />
+          </view>
+        </view>
+
+        <view v-if="isShow('list')" class="sec">
+          <view class="list-head">
+            <text class="sec-title">List 列表（支持滚动/点击分页加载，当前 {{ listItems.length }} 条）</text>
+            <text class="list-reset" @click="resetList">重置</text>
+          </view>
+          <view class="card-list">
+            <nv-list
+              v-model:loading="listLoading"
+              :finished="listFinished"
+              :immediate-check="false"
+              finished-text="已加载全部 30 条数据"
+              @load="onListLoad"
+            >
+              <nv-cell
+                v-for="num in listItems"
+                :key="num"
+                :title="`列表项 ${num}`"
+                :value="`第 ${Math.ceil(num / 10)} 页`"
+              />
+            </nv-list>
+          </view>
+        </view>
+      </view>
+
+      <nv-portal />
+    </nv-config-provider>
+  </scroll-view>
+</template>
+
+<script setup lang="ts">
+import { ref } from 'vue'
+import { onLoad } from '@dcloudio/uni-app'
+import { showImagePreview, showToast } from '@/uni_modules/nova-ui/index'
+
+const activeComp = ref('')
+const isShow = (key: string) => !activeComp.value || activeComp.value === key
+
+onLoad((options) => {
+  const comp = options?.comp ? decodeURIComponent(String(options.comp)) : ''
+  const title = options?.title ? decodeURIComponent(String(options.title)) : ''
+  activeComp.value = comp
+  if (title) {
+    uni.setNavigationBarTitle({ title })
+  }
+})
+
+const circleRate = ref(70)
+const circleTarget = ref(70)
+const showPopover = ref(false)
+const showDarkPopover = ref(false)
+const popActions = [{ text: '选项一' }, { text: '选项二' }, { text: '选项三' }]
+const activeNames = ref(['1'])
+const rollingRef = ref<{ reset: () => void } | null>(null)
+const listItems = ref<number[]>([1, 2, 3, 4, 5, 6, 7, 8, 9, 10])
+const listLoading = ref(false)
+const listFinished = ref(false)
+
+const onListLoad = () => {
+  setTimeout(() => {
+    const start = listItems.value.length + 1
+    const next: number[] = []
+    for (let i = 0; i < 10 && start + i <= 30; i++) {
+      next.push(start + i)
+    }
+    listItems.value = [...listItems.value, ...next]
+    listLoading.value = false
+    if (listItems.value.length >= 30) {
+      listFinished.value = true
+    }
+  }, 450)
+}
+
+const resetList = () => {
+  listItems.value = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+  listLoading.value = false
+  listFinished.value = false
+}
+
+const onPopSelect = (item: { text: string }) => showToast(`选中：${item.text}`)
+const onPreview = () => showImagePreview(['/static/logo.png'])
+const restartRolling = () => rollingRef.value?.reset()
+</script>
+
+<style lang="scss">
+.page-scroll {
+  flex: 1;
+  height: 100%;
+}
+
+.page-body {
+  display: flex;
+  flex-direction: column;
+  padding-bottom: 48px;
+}
+
+.sec {
+  padding: 14px 16px 4px 16px;
+  display: flex;
+  flex-direction: column;
+  overflow: visible;
+}
+
+.sec-title {
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--nv-text-color-2, #969799);
+  margin-bottom: 10px;
+}
+
+.card {
+  padding: 16px 14px;
+  border-radius: 8px;
+  background-color: var(--nv-background-2, #ffffff);
+  display: flex;
+  flex-direction: column;
+  overflow: visible;
+}
+
+.badge-box {
+  width: 40px;
+  height: 40px;
+  border-radius: 6px;
+  background-color: #f2f3f5;
+}
+
+.swipe-slide {
+  height: 150px;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+}
+
+.swipe-slide--1 {
+  background-color: #39a9ed;
+}
+
+.swipe-slide--2 {
+  background-color: #66c6f2;
+}
+
+.swipe-slide--3 {
+  background-color: #1989fa;
+}
+
+.swipe-txt {
+  font-size: 18px;
+  line-height: 24px;
+  font-weight: 600;
+  color: #ffffff;
+}
+
+.gap-sm {
+  height: 10px;
+}
+
+.gap-md {
+  height: 16px;
+}
+
+.col-txt {
+  font-size: 13px;
+  line-height: 20px;
+  color: var(--nv-text-color-2, #969799);
+}
+
+.step-txt {
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--nv-text-color, #323233);
+}
+
+.wm-box {
+  position: relative;
+  height: 180px;
+  border-radius: 8px;
+  overflow: hidden;
+  background-color: var(--nv-background-2, #ffffff);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+
+.wm-content {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+}
+
+.list-head {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.list-reset {
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--nv-primary-color, #1989fa);
+  margin-bottom: 10px;
+}
+
+.card-list {
+  border-radius: 8px;
+  overflow: hidden;
+  background-color: var(--nv-background-2, #ffffff);
+}
+</style>

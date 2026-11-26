@@ -1,0 +1,1148 @@
+<template>
+  <nv-popup
+    v-if="poppable"
+    :show="show"
+    :position="position"
+    :round="round"
+    :close-on-click-overlay="closeOnClickOverlay"
+    :safe-area-inset-bottom="safeAreaInsetBottom"
+    @update:show="onPopupUpdateShow"
+  >
+    <view class="nv-calendar" :class="[customClass]" :style="rootStyle">
+      <view v-if="showTitle" class="nv-calendar__header">
+        <view class="nv-calendar__header-side" />
+        <text class="nv-calendar__header-title">{{ title }}</text>
+        <view class="nv-calendar__header-side nv-calendar__header-side--right">
+          <view class="nv-calendar__close" @click="onClose">
+            <nv-icon name="cross" :size="18" color="#969799" />
+          </view>
+        </view>
+      </view>
+
+      <view v-if="showSubtitle" class="nv-calendar__nav">
+        <view class="nv-calendar__nav-group">
+          <view
+            class="nv-calendar__nav-btn"
+            :class="canPrevYear ? '' : 'nv-calendar__nav-btn--disabled'"
+            @click="onPrevYear"
+          >
+            <nv-icon name="arrow-double-left" :size="14" :color="canPrevYear ? '#323233' : '#c8c9cc'" />
+          </view>
+          <view
+            class="nv-calendar__nav-btn"
+            :class="canPrevMonth ? '' : 'nv-calendar__nav-btn--disabled'"
+            @click="onPrevMonth"
+          >
+            <nv-icon name="arrow-left" :size="16" :color="canPrevMonth ? '#323233' : '#c8c9cc'" />
+          </view>
+        </view>
+
+        <text class="nv-calendar__nav-title">{{ currentMonthTitle }}</text>
+
+        <view class="nv-calendar__nav-group">
+          <view
+            class="nv-calendar__nav-btn"
+            :class="canNextMonth ? '' : 'nv-calendar__nav-btn--disabled'"
+            @click="onNextMonth"
+          >
+            <nv-icon name="arrow" :size="16" :color="canNextMonth ? '#323233' : '#c8c9cc'" />
+          </view>
+          <view
+            class="nv-calendar__nav-btn"
+            :class="canNextYear ? '' : 'nv-calendar__nav-btn--disabled'"
+            @click="onNextYear"
+          >
+            <nv-icon name="arrow-double-right" :size="14" :color="canNextYear ? '#323233' : '#c8c9cc'" />
+          </view>
+        </view>
+      </view>
+
+      <view class="nv-calendar__weekdays">
+        <view
+          v-for="(weekday, wIdx) in weekdays"
+          :key="wIdx"
+          class="nv-calendar__weekday"
+        >
+          <text class="nv-calendar__weekday-text">{{ weekday }}</text>
+        </view>
+      </view>
+
+      <view class="nv-calendar__body">
+        <view v-if="showMark" class="nv-calendar__mark">
+          <text class="nv-calendar__mark-text">{{ currentMonth + 1 }}</text>
+        </view>
+        <view
+          v-for="(week, weekIdx) in calendarWeeks"
+          :key="weekIdx"
+          class="nv-calendar__week"
+        >
+          <view
+            v-for="(day, dayIdx) in week"
+            :key="dayIdx"
+            class="nv-calendar__day"
+            :class="getDayCellClass(day)"
+            :style="getDayCellStyle(day)"
+            @click="onClickDay(day)"
+          >
+            <text
+              v-if="day.text !== ''"
+              class="nv-calendar__day-text"
+              :class="getDayTextClass(day)"
+              :style="getDayTextStyle(day)"
+            >{{ day.text }}</text>
+            <text
+              v-if="day.bottomInfo"
+              class="nv-calendar__day-bottom"
+              :class="getDayBottomClass(day)"
+              :style="getDayBottomStyle(day)"
+            >{{ day.bottomInfo }}</text>
+          </view>
+        </view>
+      </view>
+
+      <view v-if="showConfirm" class="nv-calendar__footer">
+        <nv-button
+          type="danger"
+          round
+          block
+          :color="color || ''"
+          :disabled="confirmDisabled"
+          :text="confirmDisabled ? confirmDisabledText : confirmText"
+          @click="onConfirm"
+        />
+      </view>
+    </view>
+  </nv-popup>
+
+  <view v-else class="nv-calendar nv-calendar--inline" :class="[customClass]" :style="rootStyle">
+    <view v-if="showTitle" class="nv-calendar__header">
+      <view class="nv-calendar__header-side" />
+      <text class="nv-calendar__header-title">{{ title }}</text>
+      <view class="nv-calendar__header-side" />
+    </view>
+
+    <view v-if="showSubtitle" class="nv-calendar__nav">
+      <view class="nv-calendar__nav-group">
+        <view
+          class="nv-calendar__nav-btn"
+          :class="canPrevYear ? '' : 'nv-calendar__nav-btn--disabled'"
+          @click="onPrevYear"
+        >
+          <nv-icon name="arrow-double-left" :size="14" :color="canPrevYear ? '#323233' : '#c8c9cc'" />
+        </view>
+        <view
+          class="nv-calendar__nav-btn"
+          :class="canPrevMonth ? '' : 'nv-calendar__nav-btn--disabled'"
+          @click="onPrevMonth"
+        >
+          <nv-icon name="arrow-left" :size="16" :color="canPrevMonth ? '#323233' : '#c8c9cc'" />
+        </view>
+      </view>
+
+      <text class="nv-calendar__nav-title">{{ currentMonthTitle }}</text>
+
+      <view class="nv-calendar__nav-group">
+        <view
+          class="nv-calendar__nav-btn"
+          :class="canNextMonth ? '' : 'nv-calendar__nav-btn--disabled'"
+          @click="onNextMonth"
+        >
+          <nv-icon name="arrow" :size="16" :color="canNextMonth ? '#323233' : '#c8c9cc'" />
+        </view>
+        <view
+          class="nv-calendar__nav-btn"
+          :class="canNextYear ? '' : 'nv-calendar__nav-btn--disabled'"
+          @click="onNextYear"
+        >
+          <nv-icon name="arrow-double-right" :size="14" :color="canNextYear ? '#323233' : '#c8c9cc'" />
+        </view>
+      </view>
+    </view>
+
+    <view class="nv-calendar__weekdays">
+      <view
+        v-for="(weekday, wIdx) in weekdays"
+        :key="wIdx"
+        class="nv-calendar__weekday"
+      >
+        <text class="nv-calendar__weekday-text">{{ weekday }}</text>
+      </view>
+    </view>
+
+    <view class="nv-calendar__body">
+      <view v-if="showMark" class="nv-calendar__mark">
+        <text class="nv-calendar__mark-text">{{ currentMonth + 1 }}</text>
+      </view>
+      <view
+        v-for="(week, weekIdx) in calendarWeeks"
+        :key="weekIdx"
+        class="nv-calendar__week"
+      >
+        <view
+          v-for="(day, dayIdx) in week"
+          :key="dayIdx"
+          class="nv-calendar__day"
+          :class="getDayCellClass(day)"
+          :style="getDayCellStyle(day)"
+          @click="onClickDay(day)"
+        >
+          <text
+            v-if="day.text !== ''"
+            class="nv-calendar__day-text"
+            :class="getDayTextClass(day)"
+            :style="getDayTextStyle(day)"
+          >{{ day.text }}</text>
+          <text
+            v-if="day.bottomInfo"
+            class="nv-calendar__day-bottom"
+            :class="getDayBottomClass(day)"
+            :style="getDayBottomStyle(day)"
+          >{{ day.bottomInfo }}</text>
+        </view>
+      </view>
+    </view>
+
+    <view v-if="showConfirm" class="nv-calendar__footer">
+      <nv-button
+        type="danger"
+        round
+        block
+        :color="color || ''"
+        :disabled="confirmDisabled"
+        :text="confirmDisabled ? confirmDisabledText : confirmText"
+        @click="onConfirm"
+      />
+    </view>
+  </view>
+</template>
+
+<script setup lang="ts">
+import { computed, ref, watch } from 'vue'
+import { solarToLunar } from '../../common/utils/lunar'
+import { mergeStyle, type StyleInput } from '../../common/utils/style'
+import type { NvPopupPosition } from '../nv-popup/nv-popup.uvue'
+
+export type NvCalendarType = 'single' | 'multiple' | 'range'
+export type NvCalendarDateInput = Date | number | string
+
+export type NvCalendarDayType =
+  | ''
+  | 'placeholder'
+  | 'disabled'
+  | 'selected'
+  | 'start'
+  | 'middle'
+  | 'end'
+  | 'start-end'
+  | 'multiple-selected'
+
+export interface NvCalendarDayItem {
+  date: Date | null
+  text: string
+  type: NvCalendarDayType
+  bottomInfo: string
+  isLunarHighlight: boolean
+}
+
+defineOptions({
+  name: 'NvCalendar',
+  externalClasses: ['custom-class']
+})
+
+const props = withDefaults(
+  defineProps<{
+    show?: boolean
+    type?: NvCalendarType
+    title?: string
+    color?: string
+    minDate?: NvCalendarDateInput
+    maxDate?: NvCalendarDateInput
+    defaultDate?: NvCalendarDateInput | NvCalendarDateInput[] | null
+    confirmText?: string
+    confirmDisabledText?: string
+    poppable?: boolean
+    round?: boolean
+    position?: NvPopupPosition
+    showConfirm?: boolean
+    firstDayOfWeek?: number
+    showTitle?: boolean
+    showSubtitle?: boolean
+    showMark?: boolean
+    showLunar?: boolean
+    showFestival?: boolean
+    closeOnClickOverlay?: boolean
+    safeAreaInsetBottom?: boolean
+    allowSameDay?: boolean
+    maxRange?: number
+    customClass?: string
+    customStyle?: StyleInput
+  }>(),
+  {
+    show: false,
+    type: 'single',
+    title: '日期选择',
+    color: '',
+    minDate: undefined,
+    maxDate: undefined,
+    defaultDate: undefined,
+    confirmText: '确定',
+    confirmDisabledText: '确定',
+    poppable: true,
+    round: true,
+    position: 'bottom',
+    showConfirm: true,
+    firstDayOfWeek: 0,
+    showTitle: true,
+    showSubtitle: true,
+    showMark: true,
+    showLunar: false,
+    showFestival: true,
+    closeOnClickOverlay: true,
+    safeAreaInsetBottom: true,
+    allowSameDay: false,
+    maxRange: 0,
+    customClass: '',
+    customStyle: ''
+  }
+)
+
+const emit = defineEmits<{
+  (e: 'update:show', value: boolean): void
+  (e: 'select', value: Date | Date[]): void
+  (e: 'confirm', value: Date | Date[]): void
+  (e: 'close'): void
+}>()
+
+const parseDate = (input?: NvCalendarDateInput | null): Date | null => {
+  if (input === undefined || input === null || input === '') return null
+  if (input instanceof Date) {
+    return Number.isNaN(input.getTime())
+      ? null
+      : new Date(input.getFullYear(), input.getMonth(), input.getDate())
+  }
+  if (typeof input === 'number') {
+    const d = new Date(input)
+    return Number.isNaN(d.getTime()) ? null : new Date(d.getFullYear(), d.getMonth(), d.getDate())
+  }
+  const normalized = String(input).replace(/-/g, '/')
+  const d = new Date(normalized)
+  return Number.isNaN(d.getTime()) ? null : new Date(d.getFullYear(), d.getMonth(), d.getDate())
+}
+
+const cloneDate = (date: Date): Date => new Date(date.getFullYear(), date.getMonth(), date.getDate())
+
+const compareDay = (a: Date, b: Date): number => {
+  if (a.getFullYear() !== b.getFullYear()) return a.getFullYear() > b.getFullYear() ? 1 : -1
+  if (a.getMonth() !== b.getMonth()) return a.getMonth() > b.getMonth() ? 1 : -1
+  if (a.getDate() !== b.getDate()) return a.getDate() > b.getDate() ? 1 : -1
+  return 0
+}
+
+const compareMonth = (yearA: number, monthA: number, yearB: number, monthB: number): number => {
+  if (yearA !== yearB) return yearA > yearB ? 1 : -1
+  if (monthA !== monthB) return monthA > monthB ? 1 : -1
+  return 0
+}
+
+const getToday = (): Date => {
+  const now = new Date()
+  return new Date(now.getFullYear(), now.getMonth(), now.getDate())
+}
+
+const resolvedMinDate = computed<Date>(() => {
+  const parsed = parseDate(props.minDate)
+  if (parsed) return parsed
+  return getToday()
+})
+
+const resolvedMaxDate = computed<Date>(() => {
+  const parsed = parseDate(props.maxDate)
+  if (parsed) return parsed
+  const base = cloneDate(resolvedMinDate.value)
+  return new Date(base.getFullYear(), base.getMonth() + 6, base.getDate())
+})
+
+const clampDate = (date: Date): Date => {
+  if (compareDay(date, resolvedMinDate.value) < 0) return cloneDate(resolvedMinDate.value)
+  if (compareDay(date, resolvedMaxDate.value) > 0) return cloneDate(resolvedMaxDate.value)
+  return cloneDate(date)
+}
+
+const getInitialSelection = (): Date | Date[] | null => {
+  if (props.defaultDate === null) {
+    return props.type === 'single' ? null : []
+  }
+
+  const today = clampDate(getToday())
+
+  if (props.type === 'single') {
+    const raw = Array.isArray(props.defaultDate) ? props.defaultDate[0] : props.defaultDate
+    const parsed = parseDate(raw)
+    return parsed ? clampDate(parsed) : today
+  }
+
+  if (props.type === 'range') {
+    if (Array.isArray(props.defaultDate) && props.defaultDate.length > 0) {
+      const start = parseDate(props.defaultDate[0])
+      const end = parseDate(props.defaultDate[1])
+      if (start && end) return [clampDate(start), clampDate(end)]
+      if (start) return [clampDate(start)]
+    }
+    const nextDay = new Date(today.getFullYear(), today.getMonth(), today.getDate() + 1)
+    if (compareDay(nextDay, resolvedMaxDate.value) <= 0) {
+      return [today, nextDay]
+    }
+    return [today]
+  }
+
+  // multiple
+  if (Array.isArray(props.defaultDate)) {
+    const list: Date[] = []
+    props.defaultDate.forEach((item) => {
+      const parsed = parseDate(item)
+      if (parsed) list.push(clampDate(parsed))
+    })
+    return list
+  }
+  const singleParsed = parseDate(props.defaultDate)
+  return singleParsed ? [clampDate(singleParsed)] : [today]
+}
+
+const currentDate = ref<Date | Date[] | null>(getInitialSelection())
+
+const getFocusDate = (): Date => {
+  const val = currentDate.value
+  if (Array.isArray(val) && val.length > 0) {
+    return val[0]
+  }
+  if (val instanceof Date) {
+    return val
+  }
+  return clampDate(getToday())
+}
+
+const initFocus = getFocusDate()
+const currentYear = ref<number>(initFocus.getFullYear())
+const currentMonth = ref<number>(initFocus.getMonth())
+
+const syncMonthToSelection = () => {
+  const focus = getFocusDate()
+  currentYear.value = focus.getFullYear()
+  currentMonth.value = focus.getMonth()
+}
+
+watch(
+  () => [props.type, props.defaultDate],
+  () => {
+    currentDate.value = getInitialSelection()
+    syncMonthToSelection()
+  }
+)
+
+watch(
+  () => props.show,
+  (visible) => {
+    if (visible) {
+      syncMonthToSelection()
+    }
+  }
+)
+
+const rootStyle = computed(() => mergeStyle(props.customStyle))
+
+const WEEK_LABELS = ['日', '一', '二', '三', '四', '五', '六']
+
+const normalizedFirstDay = computed(() => {
+  const raw = Math.floor(props.firstDayOfWeek || 0)
+  return ((raw % 7) + 7) % 7
+})
+
+const weekdays = computed<string[]>(() => {
+  const offset = normalizedFirstDay.value
+  return [...WEEK_LABELS.slice(offset), ...WEEK_LABELS.slice(0, offset)]
+})
+
+const currentMonthTitle = computed(() => {
+  const base = `${currentYear.value}年${currentMonth.value + 1}月`
+  if (!props.showLunar) return base
+  const info = solarToLunar(currentYear.value, currentMonth.value + 1, 15)
+  return `${base} · ${info.ganZhiYear}(${info.animal})`
+})
+
+const canPrevMonth = computed(
+  () =>
+    compareMonth(
+      currentYear.value,
+      currentMonth.value,
+      resolvedMinDate.value.getFullYear(),
+      resolvedMinDate.value.getMonth()
+    ) > 0
+)
+
+const canNextMonth = computed(
+  () =>
+    compareMonth(
+      currentYear.value,
+      currentMonth.value,
+      resolvedMaxDate.value.getFullYear(),
+      resolvedMaxDate.value.getMonth()
+    ) < 0
+)
+
+const canPrevYear = computed(() => {
+  const targetYear = currentYear.value - 1
+  return (
+    compareMonth(
+      targetYear,
+      currentMonth.value,
+      resolvedMinDate.value.getFullYear(),
+      resolvedMinDate.value.getMonth()
+    ) >= 0 || canPrevMonth.value
+  )
+})
+
+const canNextYear = computed(() => {
+  const targetYear = currentYear.value + 1
+  return (
+    compareMonth(
+      targetYear,
+      currentMonth.value,
+      resolvedMaxDate.value.getFullYear(),
+      resolvedMaxDate.value.getMonth()
+    ) <= 0 || canNextMonth.value
+  )
+})
+
+const clampViewMonth = (year: number, month: number) => {
+  let y = year
+  let m = month
+  while (m < 0) {
+    m += 12
+    y -= 1
+  }
+  while (m > 11) {
+    m -= 12
+    y += 1
+  }
+  const minY = resolvedMinDate.value.getFullYear()
+  const minM = resolvedMinDate.value.getMonth()
+  const maxY = resolvedMaxDate.value.getFullYear()
+  const maxM = resolvedMaxDate.value.getMonth()
+
+  if (compareMonth(y, m, minY, minM) < 0) {
+    currentYear.value = minY
+    currentMonth.value = minM
+  } else if (compareMonth(y, m, maxY, maxM) > 0) {
+    currentYear.value = maxY
+    currentMonth.value = maxM
+  } else {
+    currentYear.value = y
+    currentMonth.value = m
+  }
+}
+
+const onPrevMonth = () => {
+  if (!canPrevMonth.value) return
+  clampViewMonth(currentYear.value, currentMonth.value - 1)
+}
+
+const onNextMonth = () => {
+  if (!canNextMonth.value) return
+  clampViewMonth(currentYear.value, currentMonth.value + 1)
+}
+
+const onPrevYear = () => {
+  if (!canPrevYear.value) return
+  clampViewMonth(currentYear.value - 1, currentMonth.value)
+}
+
+const onNextYear = () => {
+  if (!canNextYear.value) return
+  clampViewMonth(currentYear.value + 1, currentMonth.value)
+}
+
+const getDayState = (date: Date): { type: NvCalendarDayType; bottomInfo: string } => {
+  if (
+    compareDay(date, resolvedMinDate.value) < 0 ||
+    compareDay(date, resolvedMaxDate.value) > 0
+  ) {
+    return { type: 'disabled', bottomInfo: '' }
+  }
+
+  const val = currentDate.value
+  if (props.type === 'single') {
+    if (val instanceof Date && compareDay(date, val) === 0) {
+      return { type: 'selected', bottomInfo: '' }
+    }
+    return { type: '', bottomInfo: '' }
+  }
+
+  if (props.type === 'multiple') {
+    if (Array.isArray(val) && val.some((item) => compareDay(date, item) === 0)) {
+      return { type: 'multiple-selected', bottomInfo: '' }
+    }
+    return { type: '', bottomInfo: '' }
+  }
+
+  // range
+  if (Array.isArray(val) && val.length > 0) {
+    const start = val[0]
+    const end = val[1]
+    if (start && end) {
+      const cmpStart = compareDay(date, start)
+      const cmpEnd = compareDay(date, end)
+      if (cmpStart === 0 && cmpEnd === 0) {
+        return { type: 'start-end', bottomInfo: '开始/结束' }
+      }
+      if (cmpStart === 0) {
+        return { type: 'start', bottomInfo: '开始' }
+      }
+      if (cmpEnd === 0) {
+        return { type: 'end', bottomInfo: '结束' }
+      }
+      if (cmpStart > 0 && cmpEnd < 0) {
+        return { type: 'middle', bottomInfo: '' }
+      }
+    } else if (start && compareDay(date, start) === 0) {
+      return { type: 'start', bottomInfo: '开始' }
+    }
+  }
+
+  return { type: '', bottomInfo: '' }
+}
+
+const calendarWeeks = computed<NvCalendarDayItem[][]>(() => {
+  const year = currentYear.value
+  const month = currentMonth.value
+  const totalDays = new Date(year, month + 1, 0).getDate()
+  const firstWeekday = new Date(year, month, 1).getDay()
+  const leadingEmpty = (firstWeekday - normalizedFirstDay.value + 7) % 7
+
+  const flat: NvCalendarDayItem[] = []
+  for (let i = 0; i < leadingEmpty; i += 1) {
+    flat.push({
+      date: null,
+      text: '',
+      type: 'placeholder',
+      bottomInfo: '',
+      isLunarHighlight: false
+    })
+  }
+
+  for (let dayNum = 1; dayNum <= totalDays; dayNum += 1) {
+    const date = new Date(year, month, dayNum)
+    const state = getDayState(date)
+    let bottomInfo = state.bottomInfo
+    let isLunarHighlight = false
+
+    if (props.showLunar && !bottomInfo) {
+      const lunar = solarToLunar(year, month + 1, dayNum)
+      if (props.showFestival) {
+        bottomInfo = lunar.displayText
+        isLunarHighlight = lunar.isHighlight
+      } else {
+        bottomInfo = lunar.lunarDay === 1 ? lunar.monthCn : lunar.dayCn
+        isLunarHighlight = lunar.lunarDay === 1
+      }
+    }
+
+    flat.push({
+      date,
+      text: String(dayNum),
+      type: state.type,
+      bottomInfo,
+      isLunarHighlight
+    })
+  }
+
+  while (flat.length % 7 !== 0) {
+    flat.push({
+      date: null,
+      text: '',
+      type: 'placeholder',
+      bottomInfo: '',
+      isLunarHighlight: false
+    })
+  }
+
+  const weeks: NvCalendarDayItem[][] = []
+  for (let i = 0; i < flat.length; i += 7) {
+    weeks.push(flat.slice(i, i + 7))
+  }
+  return weeks
+})
+
+const isSolidDay = (type: NvCalendarDayType): boolean =>
+  type === 'selected' ||
+  type === 'multiple-selected' ||
+  type === 'start' ||
+  type === 'end' ||
+  type === 'start-end'
+
+const getDayCellClass = (day: NvCalendarDayItem): string[] => {
+  const list: string[] = []
+  if (day.type === 'selected' || day.type === 'multiple-selected' || day.type === 'start-end') {
+    list.push('nv-calendar__day--selected')
+  } else if (day.type === 'start') {
+    list.push('nv-calendar__day--start')
+  } else if (day.type === 'end') {
+    list.push('nv-calendar__day--end')
+  } else if (day.type === 'middle') {
+    list.push('nv-calendar__day--middle')
+  } else if (day.type === 'disabled') {
+    list.push('nv-calendar__day--disabled')
+  }
+  return list
+}
+
+const toLightTint = (color: string): string => {
+  const trimmed = color.trim()
+  if (trimmed.startsWith('#')) {
+    const hex = trimmed.slice(1)
+    if (hex.length === 3) {
+      const r = parseInt(hex[0] + hex[0], 16)
+      const g = parseInt(hex[1] + hex[1], 16)
+      const b = parseInt(hex[2] + hex[2], 16)
+      if (!Number.isNaN(r) && !Number.isNaN(g) && !Number.isNaN(b)) {
+        return `rgba(${r}, ${g}, ${b}, 0.1)`
+      }
+    } else if (hex.length === 6) {
+      const r = parseInt(hex.slice(0, 2), 16)
+      const g = parseInt(hex.slice(2, 4), 16)
+      const b = parseInt(hex.slice(4, 6), 16)
+      if (!Number.isNaN(r) && !Number.isNaN(g) && !Number.isNaN(b)) {
+        return `rgba(${r}, ${g}, ${b}, 0.1)`
+      }
+    }
+  }
+  return 'rgba(238, 10, 36, 0.1)'
+}
+
+const getDayCellStyle = (day: NvCalendarDayItem): string => {
+  if (!props.color) return ''
+  if (isSolidDay(day.type)) {
+    return mergeStyle({ backgroundColor: props.color })
+  }
+  if (day.type === 'middle') {
+    return mergeStyle({ backgroundColor: toLightTint(props.color) })
+  }
+  return ''
+}
+
+const getDayTextClass = (day: NvCalendarDayItem): string[] => {
+  if (isSolidDay(day.type)) return ['nv-calendar__day-text--selected']
+  if (day.type === 'middle') return ['nv-calendar__day-text--middle']
+  if (day.type === 'disabled') return ['nv-calendar__day-text--disabled']
+  return []
+}
+
+const getDayTextStyle = (day: NvCalendarDayItem): string => {
+  if (day.type === 'middle' && props.color) {
+    return mergeStyle({ color: props.color })
+  }
+  return ''
+}
+
+const getDayBottomClass = (day: NvCalendarDayItem): string[] => {
+  if (isSolidDay(day.type)) return ['nv-calendar__day-bottom--selected']
+  if (day.type === 'disabled') return ['nv-calendar__day-bottom--disabled']
+  if (day.isLunarHighlight) return ['nv-calendar__day-bottom--festival']
+  return []
+}
+
+const getDayBottomStyle = (day: NvCalendarDayItem): string => {
+  if (!isSolidDay(day.type) && day.type !== 'disabled' && (day.type === 'middle' || day.isLunarHighlight) && props.color) {
+    return mergeStyle({ color: props.color })
+  }
+  return ''
+}
+
+const confirmDisabled = computed(() => {
+  const val = currentDate.value
+  if (props.type === 'single') {
+    return !(val instanceof Date)
+  }
+  if (props.type === 'multiple') {
+    return !Array.isArray(val) || val.length === 0
+  }
+  return !Array.isArray(val) || val.length < 2
+})
+
+const cloneSelection = (val: Date | Date[]): Date | Date[] => {
+  if (Array.isArray(val)) {
+    return val.map((d) => cloneDate(d))
+  }
+  return cloneDate(val)
+}
+
+const emitConfirmValue = () => {
+  if (confirmDisabled.value || currentDate.value === null) return
+  const payload = cloneSelection(currentDate.value)
+  emit('confirm', payload)
+  if (props.poppable) {
+    emit('update:show', false)
+    emit('close')
+  }
+}
+
+const onClickDay = (day: NvCalendarDayItem) => {
+  if (!day.date || day.type === 'disabled' || day.type === 'placeholder') {
+    return
+  }
+
+  const clicked = cloneDate(day.date)
+
+  if (props.type === 'single') {
+    currentDate.value = clicked
+    emit('select', cloneDate(clicked))
+    if (!props.showConfirm) {
+      emitConfirmValue()
+    }
+    return
+  }
+
+  if (props.type === 'multiple') {
+    const existing = Array.isArray(currentDate.value) ? [...currentDate.value] : []
+    const idx = existing.findIndex((item) => compareDay(item, clicked) === 0)
+    if (idx !== -1) {
+      existing.splice(idx, 1)
+    } else {
+      existing.push(clicked)
+    }
+    currentDate.value = existing
+    emit('select', existing.map((d) => cloneDate(d)))
+    return
+  }
+
+  // range
+  const existing = Array.isArray(currentDate.value) ? [...currentDate.value] : []
+  if (existing.length === 1) {
+    const start = existing[0]
+    const cmp = compareDay(clicked, start)
+    if (cmp > 0) {
+      let endDate = clicked
+      if (props.maxRange > 0) {
+        const diffDays = Math.round((clicked.getTime() - start.getTime()) / 86400000) + 1
+        if (diffDays > props.maxRange) {
+          endDate = new Date(
+            start.getFullYear(),
+            start.getMonth(),
+            start.getDate() + props.maxRange - 1
+          )
+        }
+      }
+      currentDate.value = [start, endDate]
+      emit('select', [cloneDate(start), cloneDate(endDate)])
+      if (!props.showConfirm) {
+        emitConfirmValue()
+      }
+    } else if (cmp === 0 && props.allowSameDay) {
+      currentDate.value = [start, cloneDate(start)]
+      emit('select', [cloneDate(start), cloneDate(start)])
+      if (!props.showConfirm) {
+        emitConfirmValue()
+      }
+    } else {
+      currentDate.value = [clicked]
+      emit('select', [cloneDate(clicked)])
+    }
+  } else {
+    currentDate.value = [clicked]
+    emit('select', [cloneDate(clicked)])
+  }
+}
+
+const onConfirm = () => {
+  emitConfirmValue()
+}
+
+const onClose = () => {
+  emit('update:show', false)
+  emit('close')
+}
+
+const onPopupUpdateShow = (val: boolean) => {
+  emit('update:show', val)
+  if (!val) {
+    emit('close')
+  }
+}
+
+const reset = (newDate?: NvCalendarDateInput | NvCalendarDateInput[] | null) => {
+  if (newDate !== undefined) {
+    if (newDate === null) {
+      currentDate.value = props.type === 'single' ? null : []
+    } else if (Array.isArray(newDate)) {
+      const list: Date[] = []
+      newDate.forEach((item) => {
+        const parsed = parseDate(item)
+        if (parsed) list.push(clampDate(parsed))
+      })
+      currentDate.value = list
+    } else {
+      const parsed = parseDate(newDate)
+      if (parsed) {
+        currentDate.value = props.type === 'single' ? clampDate(parsed) : [clampDate(parsed)]
+      }
+    }
+  } else {
+    currentDate.value = getInitialSelection()
+  }
+  syncMonthToSelection()
+}
+
+const getSelectedDate = (): Date | Date[] | null => {
+  if (currentDate.value === null) return null
+  return cloneSelection(currentDate.value)
+}
+
+defineExpose({
+  reset,
+  getSelectedDate
+})
+</script>
+
+<style lang="scss">
+.nv-calendar {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  background-color: var(--nv-background-2, #ffffff);
+}
+
+.nv-calendar--inline {
+  border-radius: var(--nv-radius-lg, 8px);
+  overflow: hidden;
+}
+
+.nv-calendar__header {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  height: 44px;
+  padding: 0 12px;
+  box-sizing: border-box;
+}
+
+.nv-calendar__header-side {
+  width: 32px;
+  height: 32px;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: flex-start;
+}
+
+.nv-calendar__header-side--right {
+  justify-content: flex-end;
+}
+
+.nv-calendar__header-title {
+  flex: 1;
+  font-size: 16px;
+  line-height: 22px;
+  font-weight: 600;
+  color: var(--nv-text-color, #323233);
+  text-align: center;
+}
+
+.nv-calendar__close {
+  width: 32px;
+  height: 32px;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+}
+
+.nv-calendar__nav {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  height: 40px;
+  padding: 0 12px;
+  box-sizing: border-box;
+}
+
+.nv-calendar__nav-group {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+}
+
+.nv-calendar__nav-btn {
+  width: 30px;
+  height: 30px;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+}
+
+.nv-calendar__nav-btn--disabled {
+  opacity: 0.45;
+}
+
+.nv-calendar__nav-title {
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 600;
+  color: var(--nv-text-color, #323233);
+  text-align: center;
+}
+
+.nv-calendar__weekdays {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  height: 30px;
+  padding: 0 8px;
+  border-bottom-width: 1px;
+  border-bottom-style: solid;
+  border-bottom-color: var(--nv-border-color, #ebedf0);
+  box-sizing: border-box;
+}
+
+.nv-calendar__weekday {
+  flex: 1;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+}
+
+.nv-calendar__weekday-text {
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--nv-text-color-2, #969799);
+  text-align: center;
+}
+
+.nv-calendar__body {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  padding: 8px 8px 4px 8px;
+  box-sizing: border-box;
+}
+
+.nv-calendar__mark {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.nv-calendar__mark-text {
+  font-size: 140px;
+  line-height: 150px;
+  font-weight: 700;
+  color: rgba(242, 243, 245, 0.8);
+  text-align: center;
+}
+
+.nv-calendar__week {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  margin-bottom: 4px;
+}
+
+.nv-calendar__day {
+  flex: 1;
+  height: 54px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  border-radius: 4px;
+  box-sizing: border-box;
+}
+
+.nv-calendar__day--selected {
+  background-color: var(--nv-danger-color, #ee0a24);
+  border-radius: 4px;
+}
+
+.nv-calendar__day--start {
+  background-color: var(--nv-danger-color, #ee0a24);
+  border-top-left-radius: 4px;
+  border-bottom-left-radius: 4px;
+  border-top-right-radius: 0px;
+  border-bottom-right-radius: 0px;
+}
+
+.nv-calendar__day--end {
+  background-color: var(--nv-danger-color, #ee0a24);
+  border-top-left-radius: 0px;
+  border-bottom-left-radius: 0px;
+  border-top-right-radius: 4px;
+  border-bottom-right-radius: 4px;
+}
+
+.nv-calendar__day--middle {
+  background-color: rgba(238, 10, 36, 0.1);
+  border-radius: 0px;
+}
+
+.nv-calendar__day--disabled {
+  opacity: 0.4;
+}
+
+.nv-calendar__day-text {
+  font-size: 15px;
+  line-height: 20px;
+  font-weight: 500;
+  color: var(--nv-text-color, #323233);
+  text-align: center;
+}
+
+.nv-calendar__day-text--selected {
+  color: #ffffff;
+}
+
+.nv-calendar__day-text--middle {
+  color: var(--nv-danger-color, #ee0a24);
+}
+
+.nv-calendar__day-text--disabled {
+  color: var(--nv-text-color-3, #c8c9cc);
+}
+
+.nv-calendar__day-bottom {
+  font-size: 10px;
+  line-height: 14px;
+  color: var(--nv-text-color-2, #969799);
+  text-align: center;
+  margin-top: 2px;
+}
+
+.nv-calendar__day-bottom--selected {
+  color: #ffffff;
+}
+
+.nv-calendar__day-bottom--festival {
+  color: var(--nv-danger-color, #ee0a24);
+}
+
+.nv-calendar__day-bottom--disabled {
+  color: var(--nv-text-color-3, #c8c9cc);
+}
+
+.nv-calendar__footer {
+  display: flex;
+  flex-direction: column;
+  padding: 8px 16px 12px 16px;
+  box-sizing: border-box;
+}
+</style>

@@ -1,0 +1,135 @@
+<template>
+  <view
+    class="nv-index-anchor"
+    :class="[
+      isSticky ? 'nv-index-anchor--sticky' : '',
+      isActive ? 'nv-index-anchor--active' : '',
+      customClass
+    ]"
+    :style="rootStyle"
+  >
+    <slot name="title">
+      <slot>
+        <text
+          class="nv-index-anchor__text"
+          :class="[isActive ? 'nv-index-anchor__text--active' : '']"
+          :style="textStyle"
+        >{{ index }}</text>
+      </slot>
+    </slot>
+  </view>
+</template>
+
+<script setup lang="ts">
+import { computed, getCurrentInstance } from 'vue'
+import { useParent } from '../../common/composables/useRelation'
+import { mergeStyle, type Numeric, type StyleInput } from '../../common/utils/style'
+import { INDEX_BAR_KEY } from '../nv-index-bar/context'
+
+defineOptions({
+  name: 'NvIndexAnchor',
+  externalClasses: ['custom-class']
+})
+
+const props = withDefaults(
+  defineProps<{
+    index: Numeric
+    customClass?: string
+    customStyle?: StyleInput
+  }>(),
+  {
+    customClass: '',
+    customStyle: ''
+  }
+)
+
+const instance = getCurrentInstance()
+
+const getTop = (): Promise<number | null> => {
+  return new Promise((resolve) => {
+    const query = instance?.proxy
+      ? uni.createSelectorQuery().in(instance.proxy)
+      : uni.createSelectorQuery()
+    query
+      .select('.nv-index-anchor')
+      .boundingClientRect((rect) => {
+        if (rect && !Array.isArray(rect) && typeof rect.top === 'number') {
+          resolve(rect.top)
+        } else {
+          resolve(null)
+        }
+      })
+      .exec()
+  })
+}
+
+const { parent } = useParent(INDEX_BAR_KEY, {
+  getIndex: () => props.index,
+  getTop
+})
+
+const isActive = computed(() => {
+  if (!parent) return false
+  return String(parent.props.getActiveIndex()) === String(props.index)
+})
+
+const isSticky = computed(() => (parent ? parent.props.getSticky() : false))
+
+const rootStyle = computed(() => {
+  const stickyStyle: Record<string, string | number | undefined> = {}
+  if (isSticky.value && parent) {
+    stickyStyle.top = `${parent.props.getStickyOffsetTop()}px`
+    stickyStyle.zIndex = parent.props.getZIndex()
+  }
+  return mergeStyle(stickyStyle, props.customStyle)
+})
+
+const textStyle = computed(() => {
+  const highlightColor = parent?.props.getHighlightColor() ?? ''
+  if (isActive.value && highlightColor) {
+    return mergeStyle({ color: highlightColor })
+  }
+  return ''
+})
+</script>
+
+<style lang="scss">
+.nv-index-anchor {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  width: 100%;
+  height: 32px;
+  padding: 0 16px;
+  box-sizing: border-box;
+  background-color: var(--nv-background, #f7f8fa);
+}
+
+.nv-index-anchor--sticky {
+  /* #ifndef APP */
+  position: sticky;
+  /* #endif */
+  /* #ifdef APP */
+  position: relative;
+  /* #endif */
+  top: 0;
+}
+
+.nv-index-anchor--active {
+  background-color: var(--nv-background-2, #ffffff);
+  border-bottom-width: 0.5px;
+  border-bottom-style: solid;
+  border-bottom-color: var(--nv-border-color, #ebedf0);
+}
+
+.nv-index-anchor__text {
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 500;
+  color: var(--nv-text-color, #323233);
+}
+
+.nv-index-anchor__text--active {
+  color: var(--nv-primary-color, #1989fa);
+}
+</style>

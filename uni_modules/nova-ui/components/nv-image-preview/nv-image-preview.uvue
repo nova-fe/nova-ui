@@ -1,0 +1,254 @@
+<template>
+  <view
+    v-if="show"
+    class="nv-image-preview"
+    :class="[customClass]"
+    :style="rootStyle"
+    @click="onClickOverlay"
+    @touchmove.stop.prevent="noop"
+  >
+    <swiper
+      class="nv-image-preview__swiper"
+      :current="activeIndex"
+      :circular="loop && images.length > 1"
+      :duration="300"
+      @change="onSwiperChange"
+    >
+      <swiper-item
+        v-for="(img, idx) in images"
+        :key="idx"
+        class="nv-image-preview__swiper-item"
+      >
+        <view class="nv-image-preview__image-wrap" @click.stop="onClickImage">
+          <image
+            class="nv-image-preview__image"
+            :src="img"
+            mode="aspectFit"
+          />
+        </view>
+      </swiper-item>
+    </swiper>
+
+    <view v-if="showIndex && images.length > 0" class="nv-image-preview__index">
+      <slot name="index" :index="activeIndex">
+        <text class="nv-image-preview__index-text">{{ activeIndex + 1 }} / {{ images.length }}</text>
+      </slot>
+    </view>
+
+    <view
+      v-if="closeable"
+      class="nv-image-preview__close"
+      @click.stop="closePreview"
+    >
+      <nv-icon name="cross" :size="20" color="#ffffff" />
+    </view>
+
+    <view v-if="$slots.cover" class="nv-image-preview__cover">
+      <slot name="cover" />
+    </view>
+  </view>
+</template>
+
+<script setup lang="ts">
+import { computed, ref, watch } from 'vue'
+import { mergeStyle, type StyleInput } from '../../common/utils/style'
+
+defineOptions({
+  name: 'NvImagePreview',
+  externalClasses: ['custom-class']
+})
+
+const props = withDefaults(
+  defineProps<{
+    show?: boolean
+    images?: string[]
+    startPosition?: number
+    showIndex?: boolean
+    loop?: boolean
+    closeable?: boolean
+    closeOnClickImage?: boolean
+    closeOnClickOverlay?: boolean
+    zIndex?: number
+    customClass?: string
+    customStyle?: StyleInput
+  }>(),
+  {
+    show: false,
+    images: () => [],
+    startPosition: 0,
+    showIndex: true,
+    loop: true,
+    closeable: false,
+    closeOnClickImage: true,
+    closeOnClickOverlay: true,
+    zIndex: 3200,
+    customClass: '',
+    customStyle: ''
+  }
+)
+
+const emit = defineEmits<{
+  (e: 'update:show', value: boolean): void
+  (e: 'change', index: number): void
+  (e: 'close', payload: { index: number; url: string }): void
+}>()
+
+const clampIndex = (idx: number): number => {
+  if (!props.images.length) return 0
+  return Math.min(Math.max(0, idx), props.images.length - 1)
+}
+
+const activeIndex = ref<number>(clampIndex(props.startPosition))
+
+watch(
+  () => props.show,
+  (visible) => {
+    if (visible) {
+      activeIndex.value = clampIndex(props.startPosition)
+    }
+  }
+)
+
+watch(
+  () => props.startPosition,
+  (pos) => {
+    activeIndex.value = clampIndex(pos)
+  }
+)
+
+const rootStyle = computed(() =>
+  mergeStyle(
+    {
+      zIndex: props.zIndex
+    },
+    props.customStyle
+  )
+)
+
+const onSwiperChange = (event: { detail?: { current?: number } }) => {
+  const next = event?.detail?.current ?? 0
+  activeIndex.value = next
+  emit('change', next)
+}
+
+const closePreview = () => {
+  const url = props.images[activeIndex.value] || ''
+  emit('update:show', false)
+  emit('close', { index: activeIndex.value, url })
+}
+
+const onClickImage = () => {
+  if (props.closeOnClickImage) {
+    closePreview()
+  }
+}
+
+const onClickOverlay = () => {
+  if (props.closeOnClickOverlay) {
+    closePreview()
+  }
+}
+
+const swipeTo = (index: number) => {
+  const next = clampIndex(index)
+  if (next !== activeIndex.value) {
+    activeIndex.value = next
+    emit('change', next)
+  }
+}
+
+const noop = () => {
+  // prevent background scroll bleed
+}
+
+defineExpose({
+  swipeTo
+})
+</script>
+
+<style lang="scss">
+.nv-image-preview {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background-color: rgba(0, 0, 0, 0.92);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+
+.nv-image-preview__swiper {
+  width: 100%;
+  height: 100%;
+}
+
+.nv-image-preview__swiper-item {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+
+.nv-image-preview__image-wrap {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+
+.nv-image-preview__image {
+  width: 100%;
+  height: 100%;
+}
+
+.nv-image-preview__index {
+  position: absolute;
+  top: 16px;
+  left: 0;
+  right: 0;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+}
+
+.nv-image-preview__index-text {
+  font-size: 14px;
+  line-height: 20px;
+  color: #ffffff;
+  padding: 2px 10px;
+  border-radius: 999px;
+  background-color: rgba(0, 0, 0, 0.35);
+}
+
+.nv-image-preview__close {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  width: 32px;
+  height: 32px;
+  border-radius: 999px;
+  background-color: rgba(255, 255, 255, 0.16);
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+}
+
+.nv-image-preview__cover {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 24px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+</style>

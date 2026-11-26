@@ -1,0 +1,61 @@
+<template>
+  <view
+    class="nv-config-provider"
+    :class="[themeClass, customClass]"
+    :style="rootStyle"
+  >
+    <slot />
+  </view>
+</template>
+
+<script setup lang="ts">
+import { computed } from 'vue'
+import {
+  serializeThemeVars,
+  type NvThemeMode,
+  type NvThemeVars
+} from '../../common/theme/tokens'
+import { provideTheme } from '../../common/theme/useTheme'
+import { mergeStyle, type StyleInput } from '../../common/utils/style'
+
+defineOptions({
+  name: 'NvConfigProvider',
+  externalClasses: ['custom-class']
+})
+
+const props = withDefaults(
+  defineProps<{
+    theme?: NvThemeMode
+    themeVars?: NvThemeVars
+    customClass?: string
+    customStyle?: StyleInput
+  }>(),
+  {
+    theme: 'light',
+    themeVars: undefined,
+    customClass: '',
+    customStyle: ''
+  }
+)
+
+const themeCtx = provideTheme(
+  () => props.theme,
+  () => props.themeVars
+)
+
+const themeClass = computed(() => `nv-theme-${props.theme}`)
+
+const rootStyle = computed(() => {
+  const varsStr = serializeThemeVars(themeCtx.vars.value)
+  return mergeStyle(varsStr, props.customStyle)
+})
+</script>
+
+<style lang="scss">
+.nv-config-provider {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  background-color: var(--nv-background, #f7f8fa);
+}
+</style>

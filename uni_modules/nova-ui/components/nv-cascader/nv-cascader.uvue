@@ -1,0 +1,470 @@
+<template>
+  <view class="nv-cascader" :class="[customClass]" :style="rootStyle">
+    <view v-if="showHeader" class="nv-cascader__header">
+      <text class="nv-cascader__title" :max-lines="1">{{ title }}</text>
+      <view v-if="closeable" class="nv-cascader__close" @click="onClose">
+        <nv-icon :name="closeIcon" :size="18" color="#c8c9cc" />
+      </view>
+    </view>
+
+    <scroll-view class="nv-cascader__tabs-scroll" scroll-x :show-scrollbar="false">
+      <view class="nv-cascader__tabs">
+        <view
+          v-for="(tab, idx) in tabs"
+          :key="idx"
+          class="nv-cascader__tab"
+          @click="onClickTab(idx, tab.title)"
+        >
+          <text
+            class="nv-cascader__tab-text"
+            :class="getTabTextClass(idx, tab)"
+            :style="getTabTextStyle(idx)"
+          >{{ tab.title }}</text>
+          <view
+            v-if="idx === activeTab"
+            class="nv-cascader__tab-line"
+            :style="activeLineStyle"
+          />
+        </view>
+      </view>
+    </scroll-view>
+
+    <scroll-view class="nv-cascader__options" scroll-y>
+      <view class="nv-cascader__options-list">
+        <view
+          v-for="(option, optIdx) in currentOptions"
+          :key="optIdx"
+          class="nv-cascader__option"
+          :class="option.disabled ? 'nv-cascader__option--disabled' : ''"
+          :hover-class="option.disabled ? '' : 'nv-cascader__option--active'"
+          :hover-stay-time="60"
+          @click="onSelectOption(option)"
+        >
+          <text
+            class="nv-cascader__option-text"
+            :class="getOptionTextClass(option)"
+            :style="getOptionTextStyle(option)"
+            :max-lines="1"
+          >{{ getOptionText(option) }}</text>
+          <nv-icon
+            v-if="isOptionSelected(option)"
+            name="success"
+            :size="16"
+            :color="resolvedActiveColor"
+          />
+        </view>
+      </view>
+    </scroll-view>
+  </view>
+</template>
+
+<script setup lang="ts">
+import { computed, ref, watch } from 'vue'
+import { mergeStyle, type Numeric, type StyleInput } from '../../common/utils/style'
+import type {
+  NvCascaderEventPayload,
+  NvCascaderFieldNames,
+  NvCascaderOption
+} from './context'
+
+export type { NvCascaderOption, NvCascaderFieldNames, NvCascaderEventPayload }
+
+interface CascaderTabState {
+  options: NvCascaderOption[]
+  selected: NvCascaderOption | null
+  title: string
+}
+
+defineOptions({
+  name: 'NvCascader',
+  externalClasses: ['custom-class']
+})
+
+const props = withDefaults(
+  defineProps<{
+    modelValue?: Numeric
+    title?: string
+    options?: NvCascaderOption[]
+    placeholder?: string
+    activeColor?: string
+    closeable?: boolean
+    showHeader?: boolean
+    closeIcon?: string
+    fieldNames?: NvCascaderFieldNames
+    customClass?: string
+    customStyle?: StyleInput
+  }>(),
+  {
+    modelValue: '',
+    title: '',
+    options: () => [],
+    placeholder: '请选择',
+    activeColor: '',
+    closeable: true,
+    showHeader: true,
+    closeIcon: 'cross',
+    fieldNames: () => ({}),
+    customClass: '',
+    customStyle: ''
+  }
+)
+
+const emit = defineEmits<{
+  (e: 'update:modelValue', value: Numeric): void
+  (e: 'change', payload: NvCascaderEventPayload): void
+  (e: 'finish', payload: NvCascaderEventPayload): void
+  (e: 'close'): void
+  (e: 'click-tab', tabIndex: number, title: string): void
+}>()
+
+const textKey = computed(() => props.fieldNames?.text || 'text')
+const valueKey = computed(() => props.fieldNames?.value || 'value')
+const childrenKey = computed(() => props.fieldNames?.children || 'children')
+
+const getOptionText = (option: NvCascaderOption): string => {
+  const raw = option[textKey.value]
+  return raw !== undefined && raw !== null ? String(raw) : ''
+}
+
+const getOptionValue = (option: NvCascaderOption): Numeric => {
+  const raw = option[valueKey.value]
+  if (typeof raw === 'number' || typeof raw === 'string') return raw
+  return ''
+}
+
+const getOptionChildren = (option: NvCascaderOption): NvCascaderOption[] => {
+  const raw = option[childrenKey.value]
+  return Array.isArray(raw) ? (raw as NvCascaderOption[]) : []
+}
+
+const findOptionPath = (
+  options: NvCascaderOption[],
+  targetValue: Numeric
+): NvCascaderOption[] | null => {
+  for (let i = 0; i < options.length; i += 1) {
+    const opt = options[i]
+    if (getOptionValue(opt) === targetValue) {
+      return [opt]
+    }
+    const children = getOptionChildren(opt)
+    if (children.length > 0) {
+      const subPath = findOptionPath(children, targetValue)
+      if (subPath) {
+        return [opt, ...subPath]
+      }
+    }
+  }
+  return null
+}
+
+const tabs = ref<CascaderTabState[]>([])
+const activeTab = ref<number>(0)
+
+const buildTabsFromValue = () => {
+  const rootOptions = props.options || []
+  const val = props.modelValue
+
+  if (val !== undefined && val !== null && val !== '') {
+    const path = findOptionPath(rootOptions, val)
+    if (path && path.length > 0) {
+      const nextTabs: CascaderTabState[] = []
+      let cursorOptions = rootOptions
+      path.forEach((selectedOpt) => {
+        nextTabs.push({
+          options: cursorOptions,
+          selected: selectedOpt,
+          title: getOptionText(selectedOpt)
+        })
+        cursorOptions = getOptionChildren(selectedOpt)
+      })
+      if (cursorOptions.length > 0) {
+        nextTabs.push({
+          options: cursorOptions,
+          selected: null,
+          title: props.placeholder
+        })
+      }
+      tabs.value = nextTabs
+      activeTab.value = nextTabs.length - 1
+      return
+    }
+  }
+
+  tabs.value = [
+    {
+      options: rootOptions,
+      selected: null,
+      title: props.placeholder
+    }
+  ]
+  activeTab.value = 0
+}
+
+watch(
+  () => [props.options, props.modelValue, props.placeholder],
+  () => {
+    const currentSelected = tabs.value
+      .map((t) => t.selected)
+      .filter((item): item is NvCascaderOption => Boolean(item))
+    const lastSelected = currentSelected[currentSelected.length - 1]
+    if (
+      lastSelected &&
+      getOptionValue(lastSelected) === props.modelValue &&
+      tabs.value.length > 0 &&
+      tabs.value[0].options === props.options
+    ) {
+      return
+    }
+    buildTabsFromValue()
+  },
+  { immediate: true }
+)
+
+const rootStyle = computed(() => mergeStyle(props.customStyle))
+
+const resolvedActiveColor = computed(() => props.activeColor || '#1989fa')
+
+const activeLineStyle = computed(() =>
+  mergeStyle({
+    backgroundColor: props.activeColor || undefined
+  })
+)
+
+const currentOptions = computed<NvCascaderOption[]>(() => {
+  const tab = tabs.value[activeTab.value]
+  return tab ? tab.options : []
+})
+
+const isOptionSelected = (option: NvCascaderOption): boolean => {
+  const tab = tabs.value[activeTab.value]
+  if (!tab || !tab.selected) return false
+  return getOptionValue(tab.selected) === getOptionValue(option)
+}
+
+const getTabTextClass = (idx: number, tab: CascaderTabState): string[] => {
+  const list: string[] = []
+  if (idx === activeTab.value) {
+    list.push('nv-cascader__tab-text--active')
+  }
+  if (!tab.selected) {
+    list.push('nv-cascader__tab-text--unselected')
+  }
+  return list
+}
+
+const getTabTextStyle = (idx: number): string => {
+  if (idx === activeTab.value && props.activeColor) {
+    return mergeStyle({ color: props.activeColor })
+  }
+  return ''
+}
+
+const getOptionTextClass = (option: NvCascaderOption): string[] => {
+  const list: string[] = []
+  if (option.disabled) {
+    list.push('nv-cascader__option-text--disabled')
+  } else if (isOptionSelected(option)) {
+    list.push('nv-cascader__option-text--selected')
+  }
+  return list
+}
+
+const getOptionTextStyle = (option: NvCascaderOption): string => {
+  if (option.disabled) return ''
+  if (isOptionSelected(option) && props.activeColor) {
+    return mergeStyle({ color: props.activeColor })
+  }
+  if (option.color) {
+    return mergeStyle({ color: option.color })
+  }
+  return ''
+}
+
+const onClickTab = (idx: number, tabTitle: string) => {
+  activeTab.value = idx
+  emit('click-tab', idx, tabTitle)
+}
+
+const onSelectOption = (option: NvCascaderOption) => {
+  if (option.disabled) return
+
+  const tabIdx = activeTab.value
+  const nextTabs = tabs.value.slice(0, tabIdx + 1)
+  nextTabs[tabIdx] = {
+    options: nextTabs[tabIdx].options,
+    selected: option,
+    title: getOptionText(option)
+  }
+
+  const children = getOptionChildren(option)
+  const selectedOptions = nextTabs
+    .map((t) => t.selected)
+    .filter((item): item is NvCascaderOption => Boolean(item))
+
+  const value = getOptionValue(option)
+
+  if (children.length > 0) {
+    nextTabs.push({
+      options: children,
+      selected: null,
+      title: props.placeholder
+    })
+    tabs.value = nextTabs
+    activeTab.value = tabIdx + 1
+  } else {
+    tabs.value = nextTabs
+  }
+
+  const payload: NvCascaderEventPayload = {
+    value,
+    selectedOptions,
+    tabIndex: tabIdx
+  }
+
+  emit('update:modelValue', value)
+  emit('change', payload)
+
+  if (children.length === 0) {
+    emit('finish', payload)
+  }
+}
+
+const onClose = () => {
+  emit('close')
+}
+</script>
+
+<style lang="scss">
+.nv-cascader {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  background-color: var(--nv-background-2, #ffffff);
+}
+
+.nv-cascader__header {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  height: 48px;
+  padding: 0 16px;
+  box-sizing: border-box;
+}
+
+.nv-cascader__title {
+  flex: 1;
+  font-size: 16px;
+  line-height: 22px;
+  font-weight: 600;
+  color: var(--nv-text-color, #323233);
+}
+
+.nv-cascader__close {
+  width: 32px;
+  height: 32px;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: flex-end;
+}
+
+.nv-cascader__tabs-scroll {
+  width: 100%;
+  height: 44px;
+  border-bottom-width: 1px;
+  border-bottom-style: solid;
+  border-bottom-color: var(--nv-border-color, #ebedf0);
+}
+
+.nv-cascader__tabs {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  height: 44px;
+  padding: 0 12px;
+  box-sizing: border-box;
+}
+
+.nv-cascader__tab {
+  position: relative;
+  height: 44px;
+  padding: 0 8px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.nv-cascader__tab-text {
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 500;
+  color: var(--nv-text-color, #323233);
+}
+
+.nv-cascader__tab-text--active {
+  font-weight: 600;
+  color: var(--nv-primary-color, #1989fa);
+}
+
+.nv-cascader__tab-text--unselected {
+  font-weight: 400;
+  color: var(--nv-text-color-2, #969799);
+}
+
+.nv-cascader__tab-line {
+  position: absolute;
+  bottom: 0;
+  width: 28px;
+  height: 3px;
+  border-radius: 999px;
+  background-color: var(--nv-primary-color, #1989fa);
+}
+
+.nv-cascader__options {
+  width: 100%;
+  height: 320px;
+}
+
+.nv-cascader__options-list {
+  display: flex;
+  flex-direction: column;
+  padding: 6px 0 12px 0;
+}
+
+.nv-cascader__option {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  padding: 11px 16px;
+  box-sizing: border-box;
+}
+
+.nv-cascader__option--active {
+  background-color: var(--nv-active-color, #f2f3f5);
+}
+
+.nv-cascader__option--disabled {
+  opacity: 0.45;
+}
+
+.nv-cascader__option-text {
+  flex: 1;
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--nv-text-color, #323233);
+  margin-right: 10px;
+}
+
+.nv-cascader__option-text--selected {
+  font-weight: 600;
+  color: var(--nv-primary-color, #1989fa);
+}
+
+.nv-cascader__option-text--disabled {
+  color: var(--nv-text-color-3, #c8c9cc);
+}
+</style>

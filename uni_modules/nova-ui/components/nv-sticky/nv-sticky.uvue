@@ -1,0 +1,65 @@
+<template>
+  <view
+    class="nv-sticky"
+    :class="[customClass]"
+    :style="rootStyle"
+  >
+    <slot />
+  </view>
+</template>
+
+<script setup lang="ts">
+import { computed } from 'vue'
+import { addUnit, mergeStyle, type Numeric, type StyleInput } from '../../common/utils/style'
+
+defineOptions({
+  name: 'NvSticky',
+  externalClasses: ['custom-class']
+})
+
+const props = withDefaults(
+  defineProps<{
+    offsetTop?: Numeric
+    offsetBottom?: Numeric
+    zIndex?: number
+    position?: 'top' | 'bottom'
+    customClass?: string
+    customStyle?: StyleInput
+  }>(),
+  {
+    offsetTop: 0,
+    offsetBottom: 0,
+    zIndex: 99,
+    position: 'top',
+    customClass: '',
+    customStyle: ''
+  }
+)
+
+const rootStyle = computed(() => {
+  const isBottom = props.position === 'bottom'
+  return mergeStyle(
+    {
+      zIndex: props.zIndex,
+      top: isBottom ? undefined : addUnit(props.offsetTop) || '0px',
+      bottom: isBottom ? addUnit(props.offsetBottom) || '0px' : undefined
+    },
+    props.customStyle
+  )
+})
+</script>
+
+<style lang="scss">
+.nv-sticky {
+  /* #ifndef APP */
+  position: sticky;
+  /* #endif */
+  /* #ifdef APP */
+  position: relative;
+  /* #endif */
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  box-sizing: border-box;
+}
+</style>
